@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum Role {
+  SYSTEM_ADMIN
+  PROJECT_MANAGER
+  SITE_SUPERVISOR
+  WORKER
+  PROCUREMENT_OFFICER
+  ARCHITECT
+  CLIENT
+}
+
+// ==========================================
+// MODULE 1: USER MANAGEMENT AND RBAC
+// ==========================================
+
+model User {
+  id        String  @id @default(cuid())
+  clerkId   String  @unique
+  firstName String
+  lastName  String
+  email     String  @unique
+  role      Role
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  auditLogs AuditLog[]
+
+  // Indexes
+  @@index([role])
+  @@index([isActive])
+  // Database table name
+  @@map("users")
+}
+
+// ==========================================
+// AUDIT LOG
+// ==========================================
+
+model AuditLog {
+  id          String  @id @default(cuid())
+  actorId     String
+  action      String
+  entityType  String
+  entityId    String?
+  description String
+  metadata    Json?
+
+  createdAt DateTime @default(now())
+
+  // Relationships
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  // Indexes
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  // Database table name
+  @@map("audit_logs")
+}
