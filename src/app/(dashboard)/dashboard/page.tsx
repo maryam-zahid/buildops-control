@@ -1,8 +1,9 @@
 import { Suspense } from "react";
-import { UserButton } from "@clerk/nextjs";
 
 import { requirePageUser } from "@/lib/auth";
 import { Role } from "@/generated/prisma/enums";
+
+import { roleLabels } from "@/constants/roles";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -12,16 +13,6 @@ import Card, {
 } from "@/components/ui/card";
 
 import { LinkButton } from "@/components/ui/button";
-
-const roleLabels: Record<Role, string> = {
-  SYSTEM_ADMIN: "System Administrator",
-  PROJECT_MANAGER: "Project Manager",
-  SITE_SUPERVISOR: "Site Supervisor",
-  WORKER: "Worker",
-  PROCUREMENT_OFFICER: "Procurement / Store Officer",
-  ARCHITECT: "Architect",
-  CLIENT: "Client",
-};
 
 async function DashboardContent() {
   const user = await requirePageUser();
@@ -154,27 +145,7 @@ function DashboardLoading() {
 
 export default function DashboardPage() {
   return (
-    <main className="min-h-dvh bg-background">
-      <header className="border-b border-border bg-surface">
-        <PageContainer className="py-4">
-          <div className="flex min-w-0 items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-lg font-bold text-primary tablet:text-xl">
-                BuildOps Control
-              </p>
-
-              <p className="hidden text-xs text-muted tablet:block">
-                Construction Management System
-              </p>
-            </div>
-
-            <Suspense fallback={null}>
-              <UserButton />
-            </Suspense>
-          </div>
-        </PageContainer>
-      </header>
-
+    <main className="bg-background">
       <PageContainer>
         <Suspense fallback={<DashboardLoading />}>
           <DashboardContent />
