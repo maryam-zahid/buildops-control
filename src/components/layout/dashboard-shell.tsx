@@ -17,7 +17,8 @@ export default function DashboardShell({
   children,
 }: DashboardShellProps) {
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh w-full bg-background">
+
       {/* Desktop sidebar */}
 
       <DashboardSidebar role={user.role} />
@@ -25,15 +26,17 @@ export default function DashboardShell({
       {/* Main workspace */}
 
       <div className="flex min-w-0 flex-1 flex-col">
+
         {/* Shared navbar */}
 
         <DashboardNavbar user={user} />
 
-        {/* Current page content */}
+        {/* Page content */}
 
         <div className="min-w-0 flex-1">
           {children}
         </div>
+
       </div>
     </div>
   );

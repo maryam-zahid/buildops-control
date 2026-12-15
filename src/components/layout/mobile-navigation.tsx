@@ -5,7 +5,7 @@ import {
   useId,
   useRef,
 } from "react";
-
+import { X } from "lucide-react";
 import Link from "next/link";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
@@ -36,25 +36,34 @@ export default function MobileNavigation({
     <div className="shrink-0 desktop:hidden">
       {/* Menu button */}
 
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={openMenu}
-        className="
-          inline-flex min-h-11
-          items-center justify-center
-          rounded-lg
-          border border-primary
-          px-3 py-2
-          text-sm font-semibold
-          text-primary
-          transition-colors
-          hover:bg-primary/10
-        "
-      >
-        Menu
-      </button>
+     <button
+  type="button"
+  aria-label="Open navigation menu"
+  aria-haspopup="dialog"
+  title="Open menu"
+  onClick={openMenu}
+  className="
+    flex h-11 w-11
+    shrink-0 items-center justify-center
+    rounded-lg
+    border-0
+    bg-primary
+    text-slate-950
+    transition-colors
+    hover:bg-primary-hover
+  "
+>
+  <span
+    aria-hidden="true"
+    className="flex flex-col items-center gap-[5px]"
+  >
+    <span className="block h-[2.5px] w-[22px] rounded-full bg-slate-950" />
 
+    <span className="block h-[2.5px] w-[22px] rounded-full bg-slate-950" />
+
+    <span className="block h-[2.5px] w-[22px] rounded-full bg-slate-950" />
+  </span>
+</button>
       {/* Navigation drawer */}
 
       <dialog

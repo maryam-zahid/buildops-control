@@ -1,171 +1,92 @@
-"use client";
+import GlobalSearch from "@/components/layout/global-search";
+import NotificationMenu from "@/components/layout/notification-menu";
+import AccountMenu from "@/components/layout/account-menu";
+import MobileNavigation from "@/components/layout/mobile-navigation";
 
-import {
-  Suspense,
-  useId,
-  useRef,
-} from "react";
+import type {
+  DashboardUser,
+} from "@/types/dashboard.types";
 
-import Link from "next/link";
-
-import { Menu, X } from "lucide-react";
-
-import SidebarNavigation from "@/components/layout/sidebar-navigation";
-
-import type { Role } from "@/generated/prisma/enums";
-
-type MobileNavigationProps = {
-  role: Role;
+type DashboardNavbarProps = {
+  user: DashboardUser;
 };
 
-export default function MobileNavigation({
-  role,
-}: MobileNavigationProps) {
-  const dialogRef =
-    useRef<HTMLDialogElement>(null);
-
-  const titleId = useId();
-
-  function openMenu() {
-    dialogRef.current?.showModal();
-  }
-
-  function closeMenu() {
-    dialogRef.current?.close();
-  }
-
+export default function DashboardNavbar({
+  user,
+}: DashboardNavbarProps) {
   return (
-    <div className="shrink-0 desktop:hidden">
-      {/* Hamburger menu button */}
-
-      <button
-        type="button"
-        aria-label="Open navigation menu"
-        aria-haspopup="dialog"
-        title="Open menu"
-        onClick={openMenu}
+    <header
+      className="
+        sticky top-0 z-40
+        block w-full shrink-0
+        border-b border-border
+        bg-surface
+        tablet:h-16
+      "
+    >
+      <div
         className="
-          flex h-11 w-11
-          shrink-0 items-center justify-center
-          rounded-lg
-          border-0
-          bg-primary
-          text-slate-950
-          transition-colors
-          hover:bg-primary-hover
+          flex w-full min-w-0
+          flex-wrap items-center
+          gap-x-3 gap-y-2
+          px-4 py-2.5
+          tablet:h-full
+          tablet:flex-nowrap
+          tablet:px-6 tablet:py-0
+          desktop:px-8
+          wide:px-10
         "
       >
-        <Menu
-          size={24}
-          strokeWidth={2}
-          aria-hidden="true"
-        />
-      </button>
+        {/* Mobile and tablet menu */}
 
-      {/* Navigation drawer */}
+        <div
+          className="
+            order-1 flex min-w-0 flex-1
+            items-center gap-3
+            tablet:flex-none
+            desktop:hidden
+          "
+        >
+          <MobileNavigation role={user.role} />
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        onClick={(event) => {
-          if (
-            event.target === event.currentTarget
-          ) {
-            closeMenu();
-          }
-        }}
-        className="
-          fixed inset-0
-          m-0
-          h-dvh max-h-none
-          w-[280px]
-          max-w-[85vw]
-          overflow-hidden
-          border-0 border-r border-border
-          bg-surface p-0
-          text-foreground
-          backdrop:bg-black/60
-        "
-      >
-        <div className="flex h-full flex-col">
-          {/* Drawer header */}
-
-          <div
+          <p
             className="
-              flex h-16 shrink-0
-              items-center justify-between
-              gap-3
-              border-b border-border
-              px-4
+              truncate text-sm font-bold
+              text-primary tablet:hidden
             "
           >
-            <div className="min-w-0">
-              <Link
-                href="/dashboard"
-                onClick={closeMenu}
-                id={titleId}
-                className="text-lg font-bold text-primary"
-              >
-                BuildOps Control
-              </Link>
-
-              <p className="mt-1 text-xs text-muted">
-                Management Workspace
-              </p>
-            </div>
-
-            {/* Close drawer button */}
-
-            <button
-              type="button"
-              aria-label="Close navigation menu"
-              title="Close menu"
-              onClick={closeMenu}
-              className="
-                flex h-10 w-10
-                shrink-0
-                items-center justify-center
-                rounded-lg
-                bg-primary
-                text-slate-950
-                transition-colors
-                hover:bg-primary-hover
-              "
-            >
-              <X
-                size={22}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-
-          {/* Navigation links */}
-
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-6">
-            <Suspense
-              fallback={
-                <p className="px-3 text-sm text-muted">
-                  Loading navigation...
-                </p>
-              }
-            >
-              <SidebarNavigation
-                role={role}
-                onNavigate={closeMenu}
-              />
-            </Suspense>
-          </div>
-
-          {/* Drawer footer */}
-
-          <div className="border-t border-border p-5">
-            <p className="text-xs text-muted">
-              BuildOps Control
-            </p>
-          </div>
+            BuildOps Control
+          </p>
         </div>
-      </dialog>
-    </div>
+
+        {/* Search field */}
+
+        <div
+          className="
+            order-3 block w-full min-w-0
+            tablet:order-2
+            tablet:w-auto
+            tablet:flex-1
+          "
+        >
+          <GlobalSearch role={user.role} />
+        </div>
+
+        {/* Notification and account */}
+
+        <div
+          className="
+            order-2 ml-auto
+            flex shrink-0 items-center
+            gap-1
+            tablet:order-3 tablet:gap-3
+          "
+        >
+          <NotificationMenu />
+
+          <AccountMenu user={user} />
+        </div>
+      </div>
+    </header>
   );
 }
