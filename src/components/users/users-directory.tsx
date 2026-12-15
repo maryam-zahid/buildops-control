@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-
+import UserStatusButton from "@/components/users/user-status-button";
 import Button, {
   LinkButton,
 } from "@/components/ui/button";
@@ -20,8 +20,8 @@ import type {
 
 type UsersDirectoryProps = {
   users: UserListItem[];
+  currentUserId: string;
 };
-
 function AccountStatus({
   isActive,
 }: {
@@ -42,7 +42,8 @@ function AccountStatus({
 
 export default function UsersDirectory({
   users,
-}: UsersDirectoryProps) {
+  currentUserId,
+}: UsersDirectoryProps) { 
   const [search, setSearch] = useState("");
 
   const [roleFilter, setRoleFilter] =
@@ -325,15 +326,21 @@ export default function UsersDirectory({
                     </dd>
                   </div>
                 </dl>
-                <div className="border-t border-border pt-4">
- <LinkButton
-  href={`/dashboard/admin/users/${user.id}/edit`}
-  variant="primary"
-  size="small"
-  fullWidth
->
-  Edit User
-</LinkButton>
+         <div className="space-y-3 border-t border-border pt-4">
+  <LinkButton
+    href={`/dashboard/admin/users/${user.id}/edit`}
+    variant="primary"
+    size="small"
+    fullWidth
+  >
+    Edit User
+  </LinkButton>
+
+  <UserStatusButton
+    user={user}
+    isCurrentUser={user.id === currentUserId}
+    fullWidth
+  />
 </div>
               </Card>
             ))}
@@ -401,15 +408,21 @@ export default function UsersDirectory({
                           isActive={user.isActive}
                         />
                       </td>
-                      <td className="p-3">
- <LinkButton
-  href={`/dashboard/admin/users/${user.id}/edit`}
-  variant="primary"
-  size="small"
-  fullWidth
->
-  Edit User
-</LinkButton>
+                    <td className="p-3">
+  <div className="flex flex-wrap items-start gap-2">
+    <LinkButton
+      href={`/dashboard/admin/users/${user.id}/edit`}
+      variant="primary"
+      size="small"
+    >
+      Edit User
+    </LinkButton>
+
+    <UserStatusButton
+      user={user}
+      isCurrentUser={user.id === currentUserId}
+    />
+  </div>
 </td>
                     </tr>
                   ))}

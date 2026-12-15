@@ -12,8 +12,7 @@ import { LinkButton } from "@/components/ui/button";
 import UsersDirectory from "@/components/users/users-directory";
 
 async function UsersContent() {
-  await requireAdminPage();
-
+const admin = await requireAdminPage();
   const users = await getUsers();
 
   const activeUsers = users.filter(
@@ -91,7 +90,10 @@ async function UsersContent() {
 
       {/* Searchable user directory */}
 
-      <UsersDirectory users={directoryUsers} />
+<UsersDirectory
+  users={directoryUsers}
+  currentUserId={admin.id}
+/>
     </div>
   );
 }
