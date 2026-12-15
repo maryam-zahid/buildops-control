@@ -1,59 +1,108 @@
-export default function Home() {
+import PublicNavbar from "@/components/layout/public-navbar";
+import PageContainer from "@/components/layout/page-container";
+
+import Card from "@/components/ui/card";
+import { LinkButton } from "@/components/ui/button";
+
+const features = [
+  {
+    title: "Project Planning",
+    description:
+      "Organize construction projects, phases, tasks, schedules and responsibilities.",
+  },
+  {
+    title: "Site Execution",
+    description:
+      "Coordinate site activities, assigned work, daily reporting and progress evidence.",
+  },
+  {
+    title: "Project Control",
+    description:
+      "Monitor verified progress, task readiness, resources and project delays.",
+  },
+];
+
+export default function HomePage() {
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-12 text-white">
-      <div className="mx-auto flex min-h-[85vh] max-w-5xl flex-col justify-center">
+    <main className="flex min-h-dvh flex-col bg-background">
+      <PublicNavbar />
 
-        <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">
-          BuildOps
-          <span className="text-amber-400"> Control</span>
-        </h1>
+      {/* Hero section */}
 
-        <p className="mt-6 max-w-3xl text-lg leading-relaxed text-slate-300">
-          An integrated construction site management and control
-          system with explainable task readiness and delay
-          traceability.
-        </p>
+      <section className="flex flex-1 items-center">
+        <PageContainer>
+          <div className="py-6 text-center tablet:py-8 desktop:py-10 wide:py-12">
+            <p className="mb-4 text-xs font-semibold tracking-wider text-primary tablet:text-sm">
+              CONSTRUCTION PROJECT MANAGEMENT
+            </p>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-3">
+            <h1 className="mx-auto max-w-5xl text-4xl font-bold tracking-tight tablet:text-5xl desktop:text-6xl wide:text-7xl">
+              Plan. Execute.
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-xl font-semibold">
-              Project Planning
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              Manage construction projects, phases, tasks,
-              dependencies and schedules.
+              <span className="block text-primary">
+                Control.
+              </span>
+            </h1>
+
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted tablet:text-lg">
+              An integrated construction site
+              management and control system with
+              explainable task readiness and
+              delay traceability.
+            </p>
+
+            <div className="mt-7 flex flex-col justify-center gap-3 tablet:flex-row">
+              <LinkButton
+                href="/sign-in"
+                size="large"
+              >
+                Access Workspace
+              </LinkButton>
+
+              <LinkButton
+                href="/dashboard"
+                variant="secondary"
+                size="large"
+              >
+                Open Dashboard
+              </LinkButton>
+            </div>
+
+            {/* Feature cards */}
+
+            <div className="mt-10 grid grid-cols-1 gap-4 text-left tablet:grid-cols-2 tablet:gap-5 desktop:mt-12 desktop:grid-cols-3 desktop:gap-6">
+              {features.map((feature) => (
+                <Card
+                  key={feature.title}
+                  className="space-y-3 transition-colors hover:border-primary/50"
+                >
+                  <h2 className="app-section-title">
+                    {feature.title}
+                  </h2>
+
+                  <p className="app-description">
+                    {feature.description}
+                  </p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </PageContainer>
+      </section>
+
+      {/* Footer */}
+
+      <footer className="border-t border-border">
+        <PageContainer spacing="compact">
+          <div className="flex flex-col gap-2 text-center text-xs text-muted tablet:flex-row tablet:justify-between tablet:text-left">
+            <p>BuildOps Control</p>
+
+            <p>
+              Project foundation — Development environment
             </p>
           </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-xl font-semibold">
-              Site Execution
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              Connect assigned work with daily site reports
-              and verified construction progress.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-xl font-semibold">
-              Project Control
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-400">
-              Monitor schedules, materials, costs,
-              task readiness and project delays.
-            </p>
-          </div>
-
-        </div>
-
-        <div className="mt-10 flex items-center gap-3 text-sm text-slate-400">
-          <span className="h-3 w-3 rounded-full bg-green-500" />
-          Project foundation — Development environment
-        </div>
-
-      </div>
+        </PageContainer>
+      </footer>
     </main>
   );
 }
