@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 
-import Button from "@/components/ui/button";
+import Button, {
+  LinkButton,
+} from "@/components/ui/button";
 import Card from "@/components/ui/card";
 
 import {
@@ -323,6 +325,16 @@ export default function UsersDirectory({
                     </dd>
                   </div>
                 </dl>
+                <div className="border-t border-border pt-4">
+ <LinkButton
+  href={`/dashboard/admin/users/${user.id}/edit`}
+  variant="primary"
+  size="small"
+  fullWidth
+>
+  Edit User
+</LinkButton>
+</div>
               </Card>
             ))}
           </div>
@@ -353,6 +365,10 @@ export default function UsersDirectory({
                     <th scope="col" className="p-3">
                       Status
                     </th>
+                    <th scope="col" className="p-3">
+  Actions
+</th>
+                    
                   </tr>
                 </thead>
 
@@ -385,6 +401,16 @@ export default function UsersDirectory({
                           isActive={user.isActive}
                         />
                       </td>
+                      <td className="p-3">
+ <LinkButton
+  href={`/dashboard/admin/users/${user.id}/edit`}
+  variant="primary"
+  size="small"
+  fullWidth
+>
+  Edit User
+</LinkButton>
+</td>
                     </tr>
                   ))}
                 </tbody>

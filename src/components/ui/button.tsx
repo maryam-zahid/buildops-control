@@ -13,18 +13,18 @@ export type ButtonVariant =
 
 type ButtonSize = "default" | "small" | "large";
 
-const variants: Record<ButtonVariant, string> = {
+const variants = {
   primary:
-    "bg-primary text-slate-950 hover:bg-primary-hover",
+    "border border-primary bg-primary text-slate-950 hover:border-primary-hover hover:bg-primary-hover",
 
   secondary:
-    "border border-border bg-transparent text-foreground hover:bg-surface-hover",
+    "border border-primary bg-transparent text-primary hover:bg-primary/10",
 
   danger:
-    "bg-red-700 text-white hover:bg-red-600",
+    "border border-red-700 bg-red-700 text-white hover:bg-red-600",
 
   ghost:
-    "bg-transparent text-muted hover:bg-surface-hover hover:text-foreground",
+    "border border-transparent bg-transparent text-muted hover:bg-surface-hover hover:text-primary",
 };
 
 const sizes: Record<ButtonSize, string> = {
