@@ -228,7 +228,7 @@ function AdminLoading() {
 
 export default function AdminPage() {
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="bg-background">
       <PageContainer>
         <Suspense fallback={<AdminLoading />}>
           <AdminContent />

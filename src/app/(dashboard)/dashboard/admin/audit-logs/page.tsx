@@ -108,7 +108,7 @@ function AuditLogsLoading() {
 
 export default function AuditLogsPage() {
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="bg-background">
       <PageContainer>
         <Suspense
           fallback={<AuditLogsLoading />}

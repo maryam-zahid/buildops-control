@@ -72,7 +72,7 @@ export default function EditUserPage({
   params,
 }: EditUserPageProps) {
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="bg-background">
       <PageContainer size="form">
         <Suspense fallback={<EditUserLoading />}>
           <EditUserContent params={params} />

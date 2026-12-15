@@ -47,7 +47,7 @@ function CreateUserLoading() {
 
 export default function CreateUserPage() {
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="bg-background">
       <PageContainer size="form">
         <Suspense fallback={<CreateUserLoading />}>
           <CreateUserContent />

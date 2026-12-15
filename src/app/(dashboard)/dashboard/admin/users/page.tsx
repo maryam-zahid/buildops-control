@@ -113,7 +113,7 @@ function UsersLoading() {
 
 export default function UsersPage() {
   return (
-    <main className="min-h-dvh bg-background">
+    <main className="bg-background">
       <PageContainer>
         <Suspense fallback={<UsersLoading />}>
           <UsersContent />
