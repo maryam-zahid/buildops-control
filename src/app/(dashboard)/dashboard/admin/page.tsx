@@ -111,6 +111,9 @@ async function AdminContent() {
         </h2>
 
         <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:gap-6">
+
+          {/* User Management */}
+
           <Card className="flex flex-col">
             <CardHeader
               title="User Management"
@@ -118,7 +121,10 @@ async function AdminContent() {
             />
 
             <div className="mt-auto flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
-              <LinkButton href="/dashboard/admin/users">
+              <LinkButton
+                href="/dashboard/admin/users"
+                variant="primary"
+              >
                 Manage Users
               </LinkButton>
 
@@ -130,6 +136,25 @@ async function AdminContent() {
               </LinkButton>
             </div>
           </Card>
+
+          {/* Audit Logs */}
+
+          <Card className="flex flex-col">
+            <CardHeader
+              title="Audit Logs"
+              description="Review administrative activities, user account changes and recorded system events."
+            />
+
+            <div className="mt-auto flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
+              <LinkButton
+                href="/dashboard/admin/audit-logs"
+                variant="primary"
+              >
+                View Audit Logs
+              </LinkButton>
+            </div>
+          </Card>
+
         </div>
       </section>
 
@@ -156,11 +181,6 @@ async function AdminContent() {
               title: "Reports",
               description:
                 "Review project progress and administrative reports.",
-            },
-            {
-              title: "Audit Logs",
-              description:
-                "Review recorded system actions and account activity.",
             },
           ].map((feature) => (
             <Card
