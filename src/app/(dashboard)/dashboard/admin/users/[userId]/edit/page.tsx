@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-
-import { requireAdminPage } from "@/lib/permissions";
+import { requirePageAllPermissions } from "@/lib/permissions";
+import { Permission } from "@/constants/permissions";
 import { getUserById } from "@/services/users.service";
 
 import PageContainer from "@/components/layout/page-container";
@@ -21,8 +21,11 @@ async function EditUserContent({
 }: EditUserPageProps) {
   // Verify administrator access
 
-  const admin = await requireAdminPage();
-
+const admin = await requirePageAllPermissions([
+  Permission.USER_VIEW,
+  Permission.USER_UPDATE,
+  Permission.USER_ASSIGN_ROLE,
+]);
   // Retrieve dynamic route parameter
 
   const { userId } = await params;

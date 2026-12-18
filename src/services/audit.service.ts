@@ -1,5 +1,7 @@
 import "server-only";
-import { requireAdmin } from "@/lib/permissions";
+import { requirePermission } from "@/lib/permissions";
+
+import { Permission } from "@/constants/permissions";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -28,8 +30,7 @@ export async function createAuditLog(
   });
 }
 export async function getAuditLogs() {
-  await requireAdmin();
-
+await requirePermission(Permission.AUDIT_VIEW);
   return prisma.auditLog.findMany({
     select: {
       id: true,
@@ -64,8 +65,7 @@ export async function getAuditLogs() {
   });
 }
 export async function getAuditStatistics() {
-  await requireAdmin();
-
+await requirePermission(Permission.AUDIT_VIEW);
   // Start of the current day in Pakistan
 
   const pakistanOffset = 5 * 60 * 60 * 1000;

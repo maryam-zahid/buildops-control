@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
-import { requireAdminPage } from "@/lib/permissions";
+import { requirePageAllPermissions } from "@/lib/permissions";
+import { Permission } from "@/constants/permissions";
 
 import CreateUserForm from "@/components/users/create-user-form";
 
@@ -9,7 +10,10 @@ import PageHeader from "@/components/layout/page-header";
 import Card from "@/components/ui/card";
 
 async function CreateUserContent() {
-  await requireAdminPage();
+await requirePageAllPermissions([
+  Permission.USER_CREATE,
+  Permission.USER_ASSIGN_ROLE,
+]);
 
   return (
     <>

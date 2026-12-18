@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
-import { requireAdminPage } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/permissions";
+import { Permission } from "@/constants/permissions";
 
 import {
   getAuditLogs,
@@ -15,8 +16,9 @@ import Card from "@/components/ui/card";
 import AuditDirectory from "@/components/audit/audit-directory";
 
 async function AuditLogsContent() {
-  await requireAdminPage();
-
+await requirePagePermission(
+  Permission.AUDIT_VIEW
+);
   const [logs, statistics] =
     await Promise.all([
       getAuditLogs(),

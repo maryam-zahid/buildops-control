@@ -2,7 +2,16 @@ import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/permissions";
+import {
+  requirePermission,
+  requireAllPermissions,
+} from "@/lib/permissions";
+
+import {
+  Permission,
+  hasPermission,
+  hasAllPermissions,
+} from "@/constants/permissions";
 import {
   createUserSchema,
   updateUserSchema,
@@ -13,7 +22,7 @@ import { Role } from "@/generated/prisma/enums";
 import { createAuditLog } from "@/services/audit.service";
 
 export async function getUsers() {
-  await requireAdmin();
+  await requirePermission(Permission.USER_VIEW);
 
   return prisma.user.findMany({
    select: {
@@ -35,7 +44,10 @@ export async function getUsers() {
 
 export async function createUser(input: unknown) {
   // 1. Verify administrator permissions
-  const admin = await requireAdmin();
+  const admin = await requireAllPermissions([
+  Permission.USER_CREATE,
+  Permission.USER_ASSIGN_ROLE,
+]);
 
   // 2. Validate incoming data
   const data = createUserSchema.parse(input);
@@ -112,7 +124,7 @@ export async function createUser(input: unknown) {
   }
 }
 export async function getUserById(userId: string) {
-  await requireAdmin();
+  await requirePermission(Permission.USER_VIEW);
 
   return prisma.user.findUnique({
     where: {
@@ -142,8 +154,10 @@ export async function updateUser(
 ) {
   // 1. Verify administrator permissions
 
-  const admin = await requireAdmin();
-
+const admin = await requireAllPermissions([
+  Permission.USER_UPDATE,
+  Permission.USER_ASSIGN_ROLE,
+]);
   // 2. Validate submitted information
 
   const data = updateUserSchema.parse(input);
@@ -158,11 +172,14 @@ export async function updateUser(
         },
       });
 
-      if (
-        !currentAdmin ||
-        !currentAdmin.isActive ||
-        currentAdmin.role !== Role.SYSTEM_ADMIN
-      ) {
+     if (
+  !currentAdmin ||
+  !currentAdmin.isActive ||
+  !hasAllPermissions(currentAdmin.role, [
+    Permission.USER_UPDATE,
+    Permission.USER_ASSIGN_ROLE,
+  ])
+) {
         throw new UserManagementError(
           "Administrator permissions are required."
         );
@@ -334,8 +351,9 @@ export async function updateUserStatus(
 ) {
   // 1. Verify administrator permissions
 
-  const admin = await requireAdmin();
-
+const admin = await requirePermission(
+  Permission.USER_CHANGE_STATUS
+);
   // 2. Validate submitted information
 
   const data = updateUserStatusSchema.parse(input);
@@ -393,11 +411,14 @@ export async function updateUserStatus(
           },
         });
 
-      if (
-        !currentAdmin ||
-        !currentAdmin.isActive ||
-        currentAdmin.role !== Role.SYSTEM_ADMIN
-      ) {
+    if (
+  !currentAdmin ||
+  !currentAdmin.isActive ||
+  !hasPermission(
+    currentAdmin.role,
+    Permission.USER_CHANGE_STATUS
+  )
+) {
         throw new UserManagementError(
           "Administrator permissions are required."
         );

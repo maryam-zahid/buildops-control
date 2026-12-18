@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
-import { requireAdminPage } from "@/lib/permissions";
+import { requirePagePermission } from "@/lib/permissions";
+import { Permission } from "@/constants/permissions";
 import { getUsers } from "@/services/users.service";
 
 import PageContainer from "@/components/layout/page-container";
@@ -13,8 +14,9 @@ import Card, {
 import { LinkButton } from "@/components/ui/button";
 
 async function AdminContent() {
-  const admin = await requireAdminPage();
-
+const admin = await requirePagePermission(
+  Permission.ADMINISTRATION_VIEW
+);
   const users = await getUsers();
 
   const activeUsers = users.filter(
