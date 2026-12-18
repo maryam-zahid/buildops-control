@@ -5,7 +5,13 @@ import { LinkButton } from "@/components/ui/button";
 
 export default function PublicNavbar() {
   return (
-    <header className="border-b border-border bg-background">
+    <header
+      className="
+        navigation-theme
+        border-b border-border
+        bg-surface
+      "
+    >
       <PageContainer spacing="compact">
         <nav
           aria-label="Main navigation"

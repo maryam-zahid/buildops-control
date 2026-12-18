@@ -17,23 +17,68 @@
 ======================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --background: #020617;
-  --foreground: #f8fafc;
-  --surface: #0f172a;
-  --surface-hover: #1e293b;
+  /* Main workspace */
 
-  --border: #334155;
-  --muted: #94a3b8;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+
+  --border: #e2e8f0;
+  --muted: #64748b;
+
+  /* Brand colors */
 
   --primary: #fbbf24;
-  --primary-hover: #fcd34d;
+  --primary-hover: #f59e0b;
+  --primary-foreground: #020617;
+  --primary-text: #92400e;
+
+  /* Navigation colors */
+
+  --navigation: #0f172a;
+  --navigation-hover: #1e293b;
+  --navigation-background: #020617;
+
+  --navigation-foreground: #e2e8f0;
+  --navigation-muted: #94a3b8;
+  --navigation-border: #334155;
+
+  /* Status colors */
+
+  --success: #15803d;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --info: #2563eb;
+}
+
+/* ========================================
+   DARK NAVIGATION THEME
+======================================== */
+
+.navigation-theme {
+  color-scheme: dark;
+
+  --background: var(--navigation-background);
+  --foreground: var(--navigation-foreground);
+
+  --surface: var(--navigation);
+  --surface-hover: var(--navigation-hover);
+
+  --border: var(--navigation-border);
+  --muted: var(--navigation-muted);
+
+  --primary-text: #fbbf24;
 
   --success: #34d399;
   --danger: #f87171;
   --warning: #f59e0b;
   --info: #60a5fa;
+
+  color: var(--foreground);
 }
 
 /* ========================================
@@ -43,6 +88,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
 
@@ -51,6 +97,16 @@
 
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+
+  --color-navigation: var(--navigation);
+  --color-navigation-hover: var(--navigation-hover);
+  --color-navigation-background: var(--navigation-background);
+
+  --color-navigation-foreground: var(--navigation-foreground);
+  --color-navigation-muted: var(--navigation-muted);
+  --color-navigation-border: var(--navigation-border);
 
   --color-success: var(--success);
   --color-danger: var(--danger);
@@ -68,8 +124,10 @@ html {
 
 body {
   min-height: 100dvh;
+
   background: var(--background);
   color: var(--foreground);
+
   font-family: Arial, Helvetica, sans-serif;
   line-height: 1.5;
 }
@@ -82,17 +140,28 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
 }
 
+/* Keyboard focus for interactive controls */
+
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--primary-text);
   outline-offset: 3px;
+}
+
+/* Remove duplicate outlines from form controls */
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 ::selection {
   background: var(--primary);
-  color: var(--background);
+  color: var(--primary-foreground);
 }
 
 /* ========================================
@@ -108,21 +177,23 @@ textarea {
       wide:p-8;
   }
 
-  .app-input {
-    @apply min-h-11 w-full min-w-0
-      rounded-lg border border-border
-      bg-background px-4 py-2.5
-      text-base text-foreground
-      outline-none transition-colors
-      placeholder:text-muted
-      focus:border-primary
-      focus:ring-2 focus:ring-primary/20
-      disabled:cursor-not-allowed
-      disabled:opacity-50;
-  }
+.app-input {
+  @apply min-h-11 w-full min-w-0
+    rounded-lg border border-border
+    bg-surface px-4 py-2.5
+    text-base text-foreground
+    outline-none transition-colors
+    placeholder:text-muted
+    hover:border-muted
+    focus:border-primary-text
+    focus:outline-none
+    focus:ring-0
+    disabled:cursor-not-allowed
+    disabled:opacity-50;
+}
 
   .app-label {
-    @apply block text-sm font-medium text-slate-300;
+    @apply block text-sm font-medium text-foreground;
   }
 
   .app-description {
@@ -139,12 +210,12 @@ textarea {
   }
 
   .app-table th {
-    @apply whitespace-nowrap px-4 py-3
-      font-semibold text-slate-300;
+    @apply whitespace-nowrap bg-surface-hover
+      px-4 py-3 font-semibold text-foreground;
   }
 
   .app-table td {
-    @apply px-4 py-3 text-slate-300;
+    @apply px-4 py-3 text-foreground;
   }
 
   .app-grid {

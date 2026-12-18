@@ -65,29 +65,28 @@ export default function MobileNavigation({
 </button>
       {/* Navigation drawer */}
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        onClick={(event) => {
-          if (
-            event.target === event.currentTarget
-          ) {
-            closeMenu();
-          }
-        }}
-        className="
-          fixed inset-0
-          m-0
-          h-dvh max-h-none
-          w-[280px]
-          max-w-[85vw]
-          overflow-hidden
-          border-0 border-r border-border
-          bg-surface p-0
-          text-foreground
-          backdrop:bg-black/60
-        "
-      >
+     <dialog
+  ref={dialogRef}
+  aria-labelledby={titleId}
+  onClick={(event) => {
+    if (event.target === event.currentTarget) {
+      closeMenu();
+    }
+  }}
+  className="
+    navigation-theme
+    fixed inset-0
+    m-0
+    h-dvh max-h-none
+    w-[280px]
+    max-w-[85vw]
+    overflow-hidden
+    border-0 border-r border-border
+    bg-surface p-0
+    text-foreground
+    backdrop:bg-black/60
+  "
+>
         <div className="flex h-full flex-col">
           {/* Drawer header */}
 

@@ -3,9 +3,7 @@ import NotificationMenu from "@/components/layout/notification-menu";
 import AccountMenu from "@/components/layout/account-menu";
 import MobileNavigation from "@/components/layout/mobile-navigation";
 
-import type {
-  DashboardUser,
-} from "@/types/dashboard.types";
+import type { DashboardUser } from "@/types/dashboard.types";
 
 type DashboardNavbarProps = {
   user: DashboardUser;
@@ -17,6 +15,7 @@ export default function DashboardNavbar({
   return (
     <header
       className="
+        navigation-theme
         sticky top-0 z-40
         block w-full shrink-0
         border-b border-border

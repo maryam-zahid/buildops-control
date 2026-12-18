@@ -15,6 +15,7 @@ export default function DashboardSidebar({
   return (
     <aside
       className="
+        navigation-theme
         sticky top-0
         hidden h-dvh
         shrink-0 flex-col

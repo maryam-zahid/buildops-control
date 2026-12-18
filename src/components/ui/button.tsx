@@ -15,16 +15,16 @@ type ButtonSize = "default" | "small" | "large";
 
 const variants = {
   primary:
-    "border border-primary bg-primary text-slate-950 hover:border-primary-hover hover:bg-primary-hover",
+    "border border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover",
 
   secondary:
-    "border border-primary bg-transparent text-primary hover:bg-primary/10",
+    "border border-primary bg-transparent text-primary-text hover:bg-primary/10",
 
   danger:
     "border border-red-700 bg-red-700 text-white hover:bg-red-600",
 
   ghost:
-    "border border-transparent bg-transparent text-muted hover:bg-surface-hover hover:text-primary",
+    "border border-transparent bg-transparent text-muted hover:bg-surface-hover hover:text-primary-text",
 };
 
 const sizes: Record<ButtonSize, string> = {
