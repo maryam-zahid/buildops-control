@@ -5,7 +5,6 @@ import {
   useId,
   useRef,
 } from "react";
-import { X } from "lucide-react";
 import Link from "next/link";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
