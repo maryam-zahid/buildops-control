@@ -9,12 +9,15 @@ import {
   requirePageUser,
 } from "@/lib/auth";
 
-import {
+import type {
   Permission,
-  hasPermission,
-  hasAllPermissions,
-  hasAnyPermission,
 } from "@/constants/permissions";
+
+import {
+  hasEffectivePermission,
+  hasAllEffectivePermissions,
+  hasAnyEffectivePermission,
+} from "@/lib/permission-resolver";
 
 /* ========================================
    AUTHORIZATION ERROR
@@ -39,7 +42,12 @@ export async function requirePermission(
 ) {
   const user = await requireUser();
 
-  if (!hasPermission(user.role, permission)) {
+  const allowed = await hasEffectivePermission(
+    user.role,
+    permission
+  );
+
+  if (!allowed) {
     throw new AuthorizationError();
   }
 
@@ -51,7 +59,12 @@ export async function requireAllPermissions(
 ) {
   const user = await requireUser();
 
-  if (!hasAllPermissions(user.role, permissions)) {
+  const allowed = await hasAllEffectivePermissions(
+    user.role,
+    permissions
+  );
+
+  if (!allowed) {
     throw new AuthorizationError();
   }
 
@@ -63,7 +76,12 @@ export async function requireAnyPermission(
 ) {
   const user = await requireUser();
 
-  if (!hasAnyPermission(user.role, permissions)) {
+  const allowed = await hasAnyEffectivePermission(
+    user.role,
+    permissions
+  );
+
+  if (!allowed) {
     throw new AuthorizationError();
   }
 
@@ -79,7 +97,12 @@ export async function requirePagePermission(
 ) {
   const user = await requirePageUser();
 
-  if (!hasPermission(user.role, permission)) {
+  const allowed = await hasEffectivePermission(
+    user.role,
+    permission
+  );
+
+  if (!allowed) {
     redirect("/access-denied");
   }
 
@@ -91,7 +114,12 @@ export async function requirePageAllPermissions(
 ) {
   const user = await requirePageUser();
 
-  if (!hasAllPermissions(user.role, permissions)) {
+  const allowed = await hasAllEffectivePermissions(
+    user.role,
+    permissions
+  );
+
+  if (!allowed) {
     redirect("/access-denied");
   }
 
