@@ -1,7 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
-
+import {
+  useActionState,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { createUserAction } from "@/actions/user.actions";
 import type { ActionState } from "@/types/action.types";
 import { Role } from "@/generated/prisma/enums";
@@ -29,6 +32,20 @@ const roleLabels: Record<Role, string> = {
 };
 
 export default function CreateUserForm() {
+  const [formKey, setFormKey] = useState(0);
+
+  useLayoutEffect(() => {
+    return () => {
+      setFormKey((previous) => previous + 1);
+    };
+  }, []);
+
+  return (
+    <CreateUserFormContent key={formKey} />
+  );
+}
+
+function CreateUserFormContent() {
   const [state, formAction, isPending] =
     useActionState(createUserAction, initialState);
 
