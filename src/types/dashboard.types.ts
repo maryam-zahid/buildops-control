@@ -6,3 +6,19 @@ export type DashboardUser = {
   email: string;
   role: Role;
 };
+
+export type DashboardProps = {
+  user: DashboardUser;
+};
+
+export type DashboardFeature = {
+  title: string;
+  description: string;
+};
+
+export type DashboardStatistic = {
+  label: string;
+  value: number;
+  description: string;
+  tone?: "default" | "success" | "danger";
+};
