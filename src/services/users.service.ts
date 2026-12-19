@@ -2,16 +2,14 @@ import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+
 import {
   requirePermission,
   requireAllPermissions,
 } from "@/lib/permissions";
 
-import {
-  Permission,
-  hasPermission,
-  hasAllPermissions,
-} from "@/constants/permissions";
+import { Permission } from "@/constants/permissions";
+
 import {
   createUserSchema,
   updateUserSchema,
@@ -172,14 +170,11 @@ const admin = await requireAllPermissions([
         },
       });
 
-     if (
-  !currentAdmin ||
-  !currentAdmin.isActive ||
-  !hasAllPermissions(currentAdmin.role, [
-    Permission.USER_UPDATE,
-    Permission.USER_ASSIGN_ROLE,
-  ])
-) {
+      if (
+        !currentAdmin ||
+        !currentAdmin.isActive ||
+        currentAdmin.role !== Role.SYSTEM_ADMIN
+      ) {
         throw new UserManagementError(
           "Administrator permissions are required."
         );
@@ -411,14 +406,11 @@ const admin = await requirePermission(
           },
         });
 
-    if (
-  !currentAdmin ||
-  !currentAdmin.isActive ||
-  !hasPermission(
-    currentAdmin.role,
-    Permission.USER_CHANGE_STATUS
-  )
-) {
+      if (
+        !currentAdmin ||
+        !currentAdmin.isActive ||
+        currentAdmin.role !== Role.SYSTEM_ADMIN
+      ) {
         throw new UserManagementError(
           "Administrator permissions are required."
         );

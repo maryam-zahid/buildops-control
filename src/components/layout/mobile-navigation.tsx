@@ -9,14 +9,13 @@ import Link from "next/link";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
 
-import type { Role } from "@/generated/prisma/enums";
-
+import type { Permission } from "@/constants/permissions";
 type MobileNavigationProps = {
-  role: Role;
+  permissions: readonly Permission[];
 };
 
 export default function MobileNavigation({
-  role,
+  permissions,
 }: MobileNavigationProps) {
   const dialogRef =
     useRef<HTMLDialogElement>(null);
@@ -134,9 +133,9 @@ export default function MobileNavigation({
               }
             >
               <SidebarNavigation
-                role={role}
-                onNavigate={closeMenu}
-              />
+  permissions={permissions}
+  onNavigate={closeMenu}
+/>
             </Suspense>
           </div>
 

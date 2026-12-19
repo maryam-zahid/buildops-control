@@ -2,15 +2,17 @@ import GlobalSearch from "@/components/layout/global-search";
 import NotificationMenu from "@/components/layout/notification-menu";
 import AccountMenu from "@/components/layout/account-menu";
 import MobileNavigation from "@/components/layout/mobile-navigation";
-
+import type { Permission } from "@/constants/permissions";
 import type { DashboardUser } from "@/types/dashboard.types";
 
 type DashboardNavbarProps = {
   user: DashboardUser;
+  permissions: readonly Permission[];
 };
 
 export default function DashboardNavbar({
   user,
+  permissions,
 }: DashboardNavbarProps) {
   return (
     <header
@@ -46,8 +48,7 @@ export default function DashboardNavbar({
             desktop:hidden
           "
         >
-          <MobileNavigation role={user.role} />
-
+<MobileNavigation permissions={permissions} />
           <p
             className="
               truncate text-sm font-bold
@@ -68,7 +69,7 @@ export default function DashboardNavbar({
             tablet:flex-1
           "
         >
-          <GlobalSearch role={user.role} />
+<GlobalSearch permissions={permissions} />
         </div>
 
         {/* Notification and account */}

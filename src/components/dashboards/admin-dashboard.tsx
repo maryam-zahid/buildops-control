@@ -11,9 +11,11 @@ import { getUsers } from "@/services/users.service";
 
 import {
   Permission,
-  hasPermission,
-  hasAllPermissions,
 } from "@/constants/permissions";
+
+import {
+  getEffectivePermissions,
+} from "@/lib/permission-resolver";
 
 import type {
   DashboardProps,
@@ -23,29 +25,32 @@ import type {
 export default async function AdminDashboard({
   user,
 }: DashboardProps) {
-  const canViewUsers = hasPermission(
-    user.role,
-    Permission.USER_VIEW
-  );
+  const permissions = await getEffectivePermissions(
+  user.role
+);
 
-  const canCreateUsers = hasAllPermissions(
-    user.role,
-    [
-      Permission.USER_CREATE,
-      Permission.USER_ASSIGN_ROLE,
-    ]
-  );
+const canViewUsers = permissions.includes(
+  Permission.USER_VIEW
+);
 
-  const canViewAudit = hasPermission(
-    user.role,
-    Permission.AUDIT_VIEW
-  );
+const canCreateUsers = [
+  Permission.USER_CREATE,
+  Permission.USER_ASSIGN_ROLE,
+].every((permission) =>
+  permissions.includes(permission)
+);
 
-  const canViewAdministration = hasPermission(
-    user.role,
-    Permission.ADMINISTRATION_VIEW
-  );
+const canViewAudit = permissions.includes(
+  Permission.AUDIT_VIEW
+);
 
+const canViewAdministration = permissions.includes(
+  Permission.ADMINISTRATION_VIEW
+);
+
+const canViewPermissions = permissions.includes(
+  Permission.PERMISSION_VIEW
+);
   const users = canViewUsers
     ? await getUsers()
     : [];
@@ -136,14 +141,24 @@ export default async function AdminDashboard({
             />
           )}
 
-          {canViewAudit && (
-            <DashboardFeatureCard
-              title="Audit Logs"
-              description="Review administrative activities and recorded system events."
-              href="/dashboard/admin/audit-logs"
-              actionLabel="View Audit Logs"
-            />
-          )}
+        {canViewAudit && (
+  <DashboardFeatureCard
+    title="Audit Logs"
+    description="Review administrative activities and recorded system events."
+    href="/dashboard/admin/audit-logs"
+    actionLabel="View Audit Logs"
+  />
+)}
+
+{canViewPermissions && (
+  <DashboardFeatureCard
+    title="Permission Management"
+    description="Review system role permissions and manage authorized permission overrides."
+    href="/dashboard/admin/permissions"
+    actionLabel="Manage Permissions"
+  />
+)}
+
         </div>
       </section>
 
@@ -158,10 +173,6 @@ export default async function AdminDashboard({
             description="Assign users to authorized construction projects."
           />
 
-          <DashboardFeatureCard
-            title="Permission Management"
-            description="Manage authorized role permissions through an administration interface."
-          />
 
           <DashboardFeatureCard
             title="Project Monitoring"

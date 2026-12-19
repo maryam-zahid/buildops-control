@@ -4,23 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import {
-  getNavigationByRole,
+  getNavigationByPermissions,
 } from "@/constants/navigation";
 
-import type { Role } from "@/generated/prisma/enums";
+import type {
+  Permission,
+} from "@/constants/permissions";
 
 type SidebarNavigationProps = {
-  role: Role;
+  permissions: readonly Permission[];
   onNavigate?: () => void;
 };
 
 export default function SidebarNavigation({
-  role,
+  permissions,
   onNavigate,
 }: SidebarNavigationProps) {
   const pathname = usePathname();
 
-  const groups = getNavigationByRole(role);
+  const groups = getNavigationByPermissions(
+    permissions
+  );
 
   return (
     <nav

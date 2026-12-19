@@ -4,7 +4,9 @@ import {
 } from "react";
 
 import { requirePageUser } from "@/lib/auth";
-
+import {
+  getEffectivePermissions,
+} from "@/lib/permission-resolver";
 import DashboardShell from "@/components/layout/dashboard-shell";
 
 import type {
@@ -21,6 +23,9 @@ async function ProtectedDashboard({
   // Verify authentication and active account
 
   const user = await requirePageUser();
+  const permissions = await getEffectivePermissions(
+  user.role
+);
 
   // Only pass required information
 
@@ -32,9 +37,12 @@ async function ProtectedDashboard({
   };
 
   return (
-    <DashboardShell user={dashboardUser}>
-      {children}
-    </DashboardShell>
+    <DashboardShell
+  user={dashboardUser}
+  permissions={permissions}
+>
+  {children}
+</DashboardShell>
   );
 }
 

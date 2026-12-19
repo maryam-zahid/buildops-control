@@ -1,9 +1,4 @@
-import type { Role } from "@/generated/prisma/enums";
-
-import {
-  Permission,
-  hasPermission,
-} from "@/constants/permissions";
+import { Permission } from "@/constants/permissions";
 
 export type NavigationItem = {
   label: string;
@@ -60,6 +55,12 @@ const administrationNavigation: NavigationGroup = {
       href: "/dashboard/admin/audit-logs",
       permission: Permission.AUDIT_VIEW,
     },
+
+    {
+      label: "Permission Management",
+      href: "/dashboard/admin/permissions",
+      permission: Permission.PERMISSION_VIEW,
+    },
   ],
 };
 
@@ -73,18 +74,20 @@ const navigationGroups: NavigationGroup[] = [
 ];
 
 /* ========================================
-   PERMISSION-BASED NAVIGATION
+   EFFECTIVE PERMISSION NAVIGATION
 ======================================== */
 
-export function getNavigationByRole(
-  role: Role
+export function getNavigationByPermissions(
+  permissions: readonly Permission[]
 ): NavigationGroup[] {
+  const allowedPermissions = new Set(permissions);
+
   return navigationGroups
     .map((group) => ({
       ...group,
 
       items: group.items.filter((item) =>
-        hasPermission(role, item.permission)
+        allowedPermissions.has(item.permission)
       ),
     }))
 

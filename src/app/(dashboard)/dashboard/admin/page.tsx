@@ -154,9 +154,30 @@ const admin = await requirePagePermission(
               >
                 View Audit Logs
               </LinkButton>
+
             </div>
           </Card>
+{/* Permission Management */}
 
+<Card className="flex flex-col">
+
+  <CardHeader
+    title="Permission Management"
+    description="Review system role permissions, security boundaries and authorized permission overrides."
+  />
+
+  <div className="mt-auto flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
+
+    <LinkButton
+      href="/dashboard/admin/permissions"
+      variant="primary"
+    >
+      Manage Permissions
+    </LinkButton>
+
+  </div>
+
+</Card>
         </div>
       </section>
 

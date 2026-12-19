@@ -3,14 +3,13 @@ import { Suspense } from "react";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
 
-import type { Role } from "@/generated/prisma/enums";
-
+import type { Permission } from "@/constants/permissions";
 type DashboardSidebarProps = {
-  role: Role;
+  permissions: readonly Permission[];
 };
 
 export default function DashboardSidebar({
-  role,
+  permissions,
 }: DashboardSidebarProps) {
   return (
     <aside
@@ -59,7 +58,7 @@ export default function DashboardSidebar({
             </p>
           }
         >
-          <SidebarNavigation role={role} />
+<SidebarNavigation permissions={permissions} />
         </Suspense>
       </div>
 

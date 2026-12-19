@@ -10,17 +10,19 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 
 import {
-  getNavigationByRole,
+  getNavigationByPermissions,
 } from "@/constants/navigation";
 
-import type { Role } from "@/generated/prisma/enums";
+import type {
+  Permission,
+} from "@/constants/permissions";
 
 type GlobalSearchProps = {
-  role: Role;
+  permissions: readonly Permission[];
 };
 
 export default function GlobalSearch({
-  role,
+  permissions,
 }: GlobalSearchProps) {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -31,9 +33,9 @@ export default function GlobalSearch({
     query.trim().toLowerCase();
 
   const navigationItems =
-    getNavigationByRole(role).flatMap(
-      (group) => group.items
-    );
+  getNavigationByPermissions(permissions).flatMap(
+    (group) => group.items
+  );
 
   const results = normalizedQuery
     ? navigationItems.filter((item) =>
