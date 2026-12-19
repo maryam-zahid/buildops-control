@@ -39,7 +39,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relationships
-  auditLogs AuditLog[]
+  auditLogs              AuditLog[]
+  updatedRolePermissions RolePermission[] @relation("RolePermissionUpdatedBy")
 
   // Indexes
   @@index([role])
@@ -72,4 +73,20 @@ model AuditLog {
   @@index([createdAt])
   // Database table name
   @@map("audit_logs")
+}
+
+model RolePermission {
+  id            String   @id @default(cuid())
+  role          Role
+  permissionKey String
+  isGranted     Boolean
+  updatedById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  updatedBy User @relation("RolePermissionUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([role, permissionKey])
+  @@index([updatedById])
+  @@map("role_permissions")
 }
