@@ -60,7 +60,13 @@ export const configurableRolePermissions: Readonly<
 /* ========================================
    PERMISSION POLICY HELPERS
 ======================================== */
-
+export function isRegisteredRole(
+  value: unknown
+): value is Role {
+  return Object.values(Role).some(
+    (role) => role === value
+  );
+}
 export function isRegisteredPermission(
   value: string
 ): value is Permission {
@@ -85,6 +91,10 @@ export function isPermissionAllowedForRole(
   role: Role,
   permission: Permission
 ): boolean {
+  if (!isRegisteredRole(role)) {
+    return false;
+  }
+
   if (!isRegisteredPermission(permission)) {
     return false;
   }
@@ -111,6 +121,10 @@ export function isPermissionConfigurable(
   role: Role,
   permission: Permission
 ): boolean {
+  if (!isRegisteredRole(role)) {
+    return false;
+  }
+
   if (role === Role.SYSTEM_ADMIN) {
     return false;
   }

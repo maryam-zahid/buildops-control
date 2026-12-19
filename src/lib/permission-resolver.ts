@@ -11,6 +11,7 @@ import {
 } from "@/constants/permissions";
 
 import {
+  isRegisteredRole,
   isRegisteredPermission,
   isMandatoryPermission,
   isPermissionAllowedForRole,
@@ -24,12 +25,17 @@ import {
 export async function getEffectivePermissions(
   role: Role
 ): Promise<Permission[]> {
+  // Reject unregistered roles.
+
+  if (!isRegisteredRole(role)) {
+    return [];
+  }
+
   // Administrators always receive all registered permissions.
 
   if (role === Role.SYSTEM_ADMIN) {
     return [...allPermissions];
   }
-
   // Start with registered default permissions.
 
   const effectivePermissions = new Set<Permission>(
