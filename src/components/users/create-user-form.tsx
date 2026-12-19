@@ -264,7 +264,7 @@ export default function CreateUserForm() {
             name="password"
             label="Initial Password"
             required
-            description="Use a strong, unique password of at least 12 characters. Share it securely with the account owner."
+            description="Use a strong, unique password of at least 15 characters. Share it securely with the account owner."
             errors={state.errors?.password}
           >
             <div className="relative">
@@ -275,7 +275,7 @@ export default function CreateUserForm() {
                   showPassword ? "text" : "password"
                 }
                 required
-                minLength={12}
+                minLength={15}
                 maxLength={128}
                 autoComplete="new-password"
                 className="app-input pr-20"

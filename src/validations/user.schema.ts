@@ -39,10 +39,10 @@ export const createUserSchema = z.object({
 
   phoneNumber: phoneNumberSchema,
 
-  password: z
-    .string()
-    .min(12, "Password must contain at least 12 characters.")
-    .max(128, "Password cannot exceed 128 characters."),
+ password: z
+  .string()
+  .min(15, "Password must contain at least 15 characters.")
+  .max(128, "Password cannot exceed 128 characters."),
 
   role: z.enum(Role),
 });
