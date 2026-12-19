@@ -16,10 +16,20 @@ export const Permission = {
   USER_CHANGE_STATUS: "USER_CHANGE_STATUS",
 
   AUDIT_VIEW: "AUDIT_VIEW",
+
+  PERMISSION_VIEW: "PERMISSION_VIEW",
+  PERMISSION_MANAGE: "PERMISSION_MANAGE",
 } as const;
 
 export type Permission =
   (typeof Permission)[keyof typeof Permission];
+
+/* ========================================
+   ALL REGISTERED PERMISSIONS
+======================================== */
+
+export const allPermissions: readonly Permission[] =
+  Object.freeze(Object.values(Permission));
 
 /* ========================================
    ROLE-PERMISSION MAPPING
@@ -28,19 +38,7 @@ export type Permission =
 export const rolePermissions: Readonly<
   Record<Role, readonly Permission[]>
 > = {
-  [Role.SYSTEM_ADMIN]: [
-    Permission.DASHBOARD_VIEW,
-
-    Permission.ADMINISTRATION_VIEW,
-
-    Permission.USER_VIEW,
-    Permission.USER_CREATE,
-    Permission.USER_UPDATE,
-    Permission.USER_ASSIGN_ROLE,
-    Permission.USER_CHANGE_STATUS,
-
-    Permission.AUDIT_VIEW,
-  ],
+  [Role.SYSTEM_ADMIN]: allPermissions,
 
   [Role.PROJECT_MANAGER]: [
     Permission.DASHBOARD_VIEW,
