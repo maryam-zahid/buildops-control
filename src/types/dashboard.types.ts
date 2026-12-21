@@ -20,7 +20,7 @@ export type DashboardFeature = {
 
 export type DashboardStatistic = {
   label: string;
-  value: number;
+  value: number | string;
   description: string;
   tone?: "default" | "success" | "danger" | "warning";
 };

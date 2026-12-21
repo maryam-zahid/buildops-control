@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import Card, { CardHeader } from "@/components/ui/card";
 
-import { formatDate } from "@/constants/project";
+import { formatDate, formatPercent } from "@/constants/project";
 
 import { getProjectManagerSummary } from "@/services/dashboard.service";
 
@@ -17,7 +17,7 @@ const features: DashboardFeature[] = [
   {
     title: "Project Management",
     description:
-      "Manage authorized construction projects and project specifications.",
+      "Open the construction projects assigned to you by the administrator.",
     href: "/dashboard/projects",
     actionLabel: "Open Projects",
   },
@@ -78,7 +78,7 @@ export default async function ProjectManagerDashboard({
       features={features}
       statistics={[
         { label: "My Projects", value: summary.projectCount, description: "Projects you are a member of" },
-        { label: "Average Verified Progress", value: summary.averageProgress, description: "Percent, across your projects", tone: "success" },
+        { label: "Average Verified Progress", value: formatPercent(summary.averageProgress), description: "Across your assigned projects", tone: "success" },
         { label: "Tasks In Progress", value: summary.activeTasks, description: "Started and not yet completed" },
         { label: "Awaiting Verification", value: summary.pendingVerifications, description: "Worker reports not yet reviewed", tone: "warning" },
       ]}

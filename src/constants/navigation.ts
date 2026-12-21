@@ -1,3 +1,5 @@
+import { Role } from "@/generated/prisma/enums";
+
 import { Permission } from "@/constants/permissions";
 
 export type NavigationItem = {
@@ -136,6 +138,34 @@ const navigationGroups: NavigationGroup[] = [
   siteNavigation,
   administrationNavigation,
 ];
+
+/* ========================================
+   OPERATIONAL NAVIGATION
+   The administrator keeps every permission key for oversight,
+   but does not perform site work, so personal task, submission,
+   verification and daily-report pages are not shown in the
+   sidebar, mobile drawer or global search. Site records are
+   monitored from each project's workspace instead.
+======================================== */
+
+const operationalPermissions: readonly Permission[] = [
+  Permission.PROGRESS_SUBMIT,
+  Permission.PROGRESS_VERIFY,
+  Permission.DAILY_REPORT_MANAGE,
+];
+
+export function getNavigationPermissions(
+  role: Role,
+  permissions: readonly Permission[]
+): Permission[] {
+  if (role !== Role.SYSTEM_ADMIN) {
+    return [...permissions];
+  }
+
+  return permissions.filter(
+    (permission) => !operationalPermissions.includes(permission)
+  );
+}
 
 /* ========================================
    EFFECTIVE PERMISSION NAVIGATION

@@ -7,6 +7,7 @@ import { requirePageUser } from "@/lib/auth";
 import {
   getEffectivePermissions,
 } from "@/lib/permission-resolver";
+import { getNavigationPermissions } from "@/constants/navigation";
 import DashboardShell from "@/components/layout/dashboard-shell";
 
 import type {
@@ -39,7 +40,7 @@ async function ProtectedDashboard({
   return (
     <DashboardShell
   user={dashboardUser}
-  permissions={permissions}
+  permissions={getNavigationPermissions(user.role, permissions)}
 >
   {children}
 </DashboardShell>

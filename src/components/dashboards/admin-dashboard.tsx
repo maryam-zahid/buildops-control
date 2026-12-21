@@ -166,7 +166,7 @@ const canManageProjectAccess = permissions.includes(
 {canManageProjectAccess && (
   <DashboardFeatureCard
     title="Project Access"
-    description="Assign users to authorized construction projects."
+    description="Create projects, assign Project Managers and manage project members."
     href="/dashboard/admin/projects"
     actionLabel="Manage Project Access"
   />

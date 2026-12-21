@@ -18,6 +18,7 @@ import DashboardFeatureCard from "@/components/dashboards/dashboard-feature-card
 
 import {
   formatDate,
+  formatPercent,
   projectStatusColors,
   projectStatusLabels,
   projectTypeLabels,
@@ -53,6 +54,7 @@ async function ProjectContent({ params }: ProjectPageProps) {
     { label: "Floors", value: String(project.floors) },
     { label: "Covered Area", value: `${project.coveredArea.toLocaleString("en-GB")} sq ft` },
     { label: "Units", value: project.units ? String(project.units) : "Not specified" },
+    { label: "Project Manager", value: project.managerName ?? "Not assigned" },
     { label: "Client", value: project.clientName ?? "Not assigned" },
     { label: "Start Date", value: formatDate(project.startDate) },
     { label: "Planned End Date", value: formatDate(project.endDate) },
@@ -81,14 +83,14 @@ async function ProjectContent({ params }: ProjectPageProps) {
           statistics={[
             {
               label: "Verified Progress",
-              value: progress.projectPercent,
-              description: "Percent complete, supervisor-verified only",
+              value: formatPercent(progress.projectPercent),
+              description: "Complete, supervisor-verified work only",
               tone: "success",
             },
             {
               label: "Planned Progress Today",
-              value: progress.plannedPercentToday,
-              description: "Percent the CPM schedule expects by today",
+              value: formatPercent(progress.plannedPercentToday),
+              description: "What the CPM schedule expects by today",
             },
             {
               label: "Tasks",
@@ -156,6 +158,26 @@ async function ProjectContent({ params }: ProjectPageProps) {
               actionLabel="Open Progress"
             />
           )}
+
+          {can(Permission.SITE_REPORT_VIEW) && (
+            <DashboardFeatureCard
+              title="Site Reports"
+              description="Worker progress reports with photo evidence, verification results, supervisor feedback, delays and daily site reports."
+              href={`${base}/reports`}
+              actionLabel="Open Site Reports"
+            />
+          )}
+
+          <DashboardFeatureCard
+            title="Project Members"
+            description={
+              can(Permission.PROJECT_MEMBER_MANAGE)
+                ? "Assign the Project Manager and add or remove project members."
+                : "The project team and each member's role."
+            }
+            href={`${base}/members`}
+            actionLabel={can(Permission.PROJECT_MEMBER_MANAGE) ? "Manage Members" : "View Team"}
+          />
 
           <DashboardFeatureCard
             title="Client Requirements"

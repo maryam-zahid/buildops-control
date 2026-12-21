@@ -184,7 +184,7 @@ const admin = await requirePagePermission(
           <Card className="flex flex-col">
             <CardHeader
               title="Project Access"
-              description="Assign users to construction projects and keep project records private to their members."
+              description="Create projects, assign their Project Managers and members, and keep project records private to their members."
             />
 
             <div className="mt-auto flex flex-col gap-3 tablet:flex-row tablet:flex-wrap">
