@@ -42,6 +42,19 @@ model User {
   auditLogs              AuditLog[]
   updatedRolePermissions RolePermission[] @relation("RolePermissionUpdatedBy")
 
+  // Module 1 project access and Module 2/3 relationships
+  projectMemberships   ProjectMember[]     @relation("ProjectMemberUser")
+  addedProjectMembers  ProjectMember[]     @relation("ProjectMemberAddedBy")
+  createdProjects      Project[]           @relation("ProjectCreatedBy")
+  clientProjects       Project[]           @relation("ProjectClient")
+  supervisedTasks      Task[]              @relation("TaskSupervisor")
+  taskAssignments      TaskAssignment[]    @relation("TaskAssignmentWorker")
+  createdAssignments   TaskAssignment[]    @relation("TaskAssignmentAssignedBy")
+  submittedReports     ProgressReport[]    @relation("ProgressReportWorker")
+  verifiedReports      ProgressReport[]    @relation("ProgressReportVerifier")
+  uploadedPhotos       ProgressPhoto[]     @relation("ProgressPhotoUploadedBy")
+  dailySiteReports     DailySiteReport[]   @relation("DailySiteReportSupervisor")
+
   // Indexes
   @@index([role])
   @@index([isActive])
@@ -89,4 +102,277 @@ model RolePermission {
   @@unique([role, permissionKey])
   @@index([updatedById])
   @@map("role_permissions")
+}
+
+// ==========================================
+// PROJECTS AND PROJECT ACCESS (MODULE 1 + 2)
+// ==========================================
+
+enum ProjectType {
+  RESIDENTIAL
+  COMMERCIAL
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  type        ProjectType
+  location    String
+  floors      Int
+  coveredArea Float
+  units       Int?
+  startDate   DateTime      @db.Date
+  endDate     DateTime      @db.Date
+  status      ProjectStatus @default(PLANNING)
+  clientId    String?
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  client       User?                @relation("ProjectClient", fields: [clientId], references: [id], onDelete: Restrict)
+  createdBy    User                 @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  members      ProjectMember[]
+  requirements ProjectRequirement[]
+  phases       ProjectPhase[]
+  tasks        Task[]
+  dailyReports DailySiteReport[]
+
+  @@index([status])
+  @@index([clientId])
+  @@index([createdById])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String @id @default(cuid())
+  projectId String
+  userId    String
+  addedById String
+
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation("ProjectMemberUser", fields: [userId], references: [id], onDelete: Restrict)
+  addedBy User    @relation("ProjectMemberAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model ProjectRequirement {
+  id            String @id @default(cuid())
+  projectId     String
+  room          String
+  length        Float?
+  width         Float?
+  specification String
+  revision      Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_requirements")
+}
+
+// ==========================================
+// MODULE 2: PLANNING, WBS AND CPM
+// ==========================================
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model ProjectPhase {
+  id        String @id @default(cuid())
+  projectId String
+  name      String
+  sortOrder Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@index([projectId])
+  @@map("project_phases")
+}
+
+model Task {
+  id                String       @id @default(cuid())
+  projectId         String
+  phaseId           String
+  name              String
+  floor             String?
+  zone              String?
+  priority          TaskPriority @default(MEDIUM)
+  durationDays      Int
+  plannedEffort     Float
+  plannedQuantity   Float?
+  unit              String?
+  requiresHoldPoint Boolean      @default(false)
+  drawingReference  String?
+  supervisorId      String?
+
+  // Critical Path Method results (working days from project start)
+  earlyStart  Int?
+  earlyFinish Int?
+  lateStart   Int?
+  lateFinish  Int?
+  totalFloat  Int?
+  isCritical  Boolean   @default(false)
+  plannedStart DateTime? @db.Date
+  plannedEnd   DateTime? @db.Date
+
+  // Execution (verified progress only)
+  status           TaskStatus @default(NOT_STARTED)
+  verifiedQuantity Float      @default(0)
+  progressPercent  Float      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase        ProjectPhase     @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  supervisor   User?            @relation("TaskSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+  predecessors TaskDependency[] @relation("DependencySuccessor")
+  successors   TaskDependency[] @relation("DependencyPredecessor")
+  assignments  TaskAssignment[]
+  reports      ProgressReport[]
+
+  @@index([projectId])
+  @@index([phaseId])
+  @@index([supervisorId])
+  @@map("tasks")
+}
+
+model TaskDependency {
+  id            String @id @default(cuid())
+  predecessorId String
+  successorId   String
+
+  createdAt DateTime @default(now())
+
+  predecessor Task @relation("DependencyPredecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor   Task @relation("DependencySuccessor", fields: [successorId], references: [id], onDelete: Cascade)
+
+  @@unique([predecessorId, successorId])
+  @@index([successorId])
+  @@map("task_dependencies")
+}
+
+model TaskAssignment {
+  id           String    @id @default(cuid())
+  taskId       String
+  workerId     String
+  assignedById String
+  assignedAt   DateTime  @default(now())
+  unassignedAt DateTime?
+
+  task       Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  worker     User @relation("TaskAssignmentWorker", fields: [workerId], references: [id], onDelete: Restrict)
+  assignedBy User @relation("TaskAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([taskId])
+  @@index([workerId])
+  @@map("task_assignments")
+}
+
+// ==========================================
+// MODULE 3: SITE REPORTING AND VERIFICATION
+// ==========================================
+
+enum ProgressReportStatus {
+  SUBMITTED
+  VERIFIED
+  REJECTED
+  EVIDENCE_REQUESTED
+}
+
+model ProgressReport {
+  id               String               @id @default(cuid())
+  taskId           String
+  workerId         String
+  workDate         DateTime             @db.Date
+  quantity         Float
+  note             String?
+  delayReason      String?
+  status           ProgressReportStatus @default(SUBMITTED)
+  verifiedQuantity Float?
+  verifierId       String?
+  feedback         String?
+  verifiedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task     Task            @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  worker   User            @relation("ProgressReportWorker", fields: [workerId], references: [id], onDelete: Restrict)
+  verifier User?           @relation("ProgressReportVerifier", fields: [verifierId], references: [id], onDelete: Restrict)
+  photos   ProgressPhoto[]
+
+  @@index([taskId])
+  @@index([workerId])
+  @@index([status])
+  @@map("progress_reports")
+}
+
+model ProgressPhoto {
+  id           String @id @default(cuid())
+  reportId     String
+  uploadedById String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String @unique
+
+  createdAt DateTime @default(now())
+
+  report     ProgressReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  uploadedBy User           @relation("ProgressPhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@map("progress_photos")
+}
+
+model DailySiteReport {
+  id            String   @id @default(cuid())
+  projectId     String
+  supervisorId  String
+  reportDate    DateTime @db.Date
+  manpowerCount Int
+  materialNote  String?
+  equipmentNote String?
+  issues        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  supervisor User    @relation("DailySiteReportSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, supervisorId, reportDate])
+  @@index([supervisorId])
+  @@map("daily_site_reports")
 }

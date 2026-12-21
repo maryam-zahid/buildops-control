@@ -76,6 +76,30 @@ const permissionLabels: Record<
   PERMISSION_VIEW: "View Permissions",
 
   PERMISSION_MANAGE: "Manage Permissions",
+
+  PROJECT_MEMBER_MANAGE: "Manage Project Access",
+  PROJECT_CREATE: "Create Projects",
+
+  PROJECT_VIEW: "View Projects",
+
+  PROJECT_MANAGE: "Create and Update Projects",
+
+  REQUIREMENT_MANAGE: "Manage Client Requirements",
+
+  TASK_VIEW: "View Tasks",
+
+  TASK_MANAGE: "Plan Tasks and Dependencies",
+
+  TASK_ASSIGN: "Assign Supervisors and Workers",
+
+  PROGRESS_SUBMIT: "Submit Work Progress",
+
+  PROGRESS_VERIFY: "Verify Work Progress",
+
+  PROGRESS_VIEW: "View Verified Progress",
+
+  DAILY_REPORT_MANAGE: "Manage Daily Site Reports",
+  SITE_REPORT_VIEW: "View Project Site Reports",
 };
 
 /* ========================================

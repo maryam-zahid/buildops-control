@@ -33,6 +33,9 @@ export const protectedAdminPermissions: readonly Permission[] =
 
     Permission.PERMISSION_VIEW,
     Permission.PERMISSION_MANAGE,
+
+    Permission.PROJECT_MEMBER_MANAGE,
+    Permission.PROJECT_CREATE,
   ]);
 
 /* ========================================
