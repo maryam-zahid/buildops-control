@@ -14,11 +14,13 @@ export type DashboardProps = {
 export type DashboardFeature = {
   title: string;
   description: string;
+  href?: string;
+  actionLabel?: string;
 };
 
 export type DashboardStatistic = {
   label: string;
   value: number;
   description: string;
-  tone?: "default" | "success" | "danger";
+  tone?: "default" | "success" | "danger" | "warning";
 };

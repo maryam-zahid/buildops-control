@@ -61,6 +61,68 @@ const administrationNavigation: NavigationGroup = {
       href: "/dashboard/admin/permissions",
       permission: Permission.PERMISSION_VIEW,
     },
+
+    {
+      label: "Project Access",
+      href: "/dashboard/admin/projects",
+      permission: Permission.PROJECT_MEMBER_MANAGE,
+    },
+  ],
+};
+
+/* ========================================
+   PROJECT NAVIGATION
+======================================== */
+
+const projectNavigation: NavigationGroup = {
+  title: "Projects",
+
+  items: [
+    {
+      label: "Projects",
+      href: "/dashboard/projects",
+      permission: Permission.PROJECT_VIEW,
+    },
+  ],
+};
+
+/* ========================================
+   SITE WORK NAVIGATION
+======================================== */
+
+const siteNavigation: NavigationGroup = {
+  title: "Site Work",
+
+  items: [
+    {
+      label: "My Tasks",
+      href: "/dashboard/site/my-tasks",
+      permission: Permission.PROGRESS_SUBMIT,
+    },
+
+    {
+      label: "My Submissions",
+      href: "/dashboard/site/submissions",
+      permission: Permission.PROGRESS_SUBMIT,
+    },
+
+    {
+      label: "Supervised Tasks",
+      href: "/dashboard/site/tasks",
+      permission: Permission.PROGRESS_VERIFY,
+    },
+
+    {
+      label: "Verification Queue",
+      href: "/dashboard/site/verification",
+      permission: Permission.PROGRESS_VERIFY,
+    },
+
+    {
+      label: "Daily Site Reports",
+      href: "/dashboard/site/daily-reports",
+      permission: Permission.DAILY_REPORT_MANAGE,
+    },
   ],
 };
 
@@ -70,6 +132,8 @@ const administrationNavigation: NavigationGroup = {
 
 const navigationGroups: NavigationGroup[] = [
   workspaceNavigation,
+  projectNavigation,
+  siteNavigation,
   administrationNavigation,
 ];
 

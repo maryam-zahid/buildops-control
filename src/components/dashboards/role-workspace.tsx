@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
+
 import PageHeader from "@/components/layout/page-header";
+import StatGrid from "@/components/ui/stat-grid";
 
 import DashboardWelcome from "./dashboard-welcome";
 import DashboardAccount from "./dashboard-account";
@@ -7,6 +10,7 @@ import DashboardFeatureCard from "./dashboard-feature-card";
 import type {
   DashboardUser,
   DashboardFeature,
+  DashboardStatistic,
 } from "@/types/dashboard.types";
 
 type RoleWorkspaceProps = {
@@ -15,6 +19,8 @@ type RoleWorkspaceProps = {
   description: string;
   welcomeDescription: string;
   features: readonly DashboardFeature[];
+  statistics?: DashboardStatistic[];
+  children?: ReactNode;
 };
 
 export default function RoleWorkspace({
@@ -23,7 +29,11 @@ export default function RoleWorkspace({
   description,
   welcomeDescription,
   features,
+  statistics,
+  children,
 }: RoleWorkspaceProps) {
+  const hasAvailable = features.some((feature) => feature.href);
+
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
@@ -36,6 +46,15 @@ export default function RoleWorkspace({
         description={welcomeDescription}
       />
 
+      {statistics && statistics.length > 0 && (
+        <StatGrid
+          label="Workspace overview"
+          statistics={statistics}
+        />
+      )}
+
+      {children}
+
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="app-section-title">
@@ -43,8 +62,9 @@ export default function RoleWorkspace({
           </h2>
 
           <p className="app-description">
-            These operational features will become
-            available as their modules are implemented.
+            {hasAvailable
+              ? "Available features open directly. Planned features become available as their modules are implemented."
+              : "These operational features will become available as their modules are implemented."}
           </p>
         </div>
 
@@ -54,6 +74,8 @@ export default function RoleWorkspace({
               key={feature.title}
               title={feature.title}
               description={feature.description}
+              href={feature.href}
+              actionLabel={feature.actionLabel}
             />
           ))}
         </div>

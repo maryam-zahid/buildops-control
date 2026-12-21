@@ -8,6 +8,7 @@ const toneClasses = {
   default: "text-foreground",
   success: "text-success",
   danger: "text-danger",
+  warning: "text-warning",
 };
 
 export default function DashboardStatCard({

@@ -1,0 +1,182 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+
+import { requirePageProjectAccess } from "@/lib/project-access";
+import { getEffectivePermissions } from "@/lib/permission-resolver";
+import { Permission } from "@/constants/permissions";
+import { getProjectById } from "@/services/projects.service";
+import { getProjectProgress } from "@/services/progress.service";
+
+import PageContainer from "@/components/layout/page-container";
+import PageHeader from "@/components/layout/page-header";
+import { LinkButton } from "@/components/ui/button";
+import Card, { CardHeader } from "@/components/ui/card";
+import LoadingCard from "@/components/ui/loading-card";
+import StatGrid from "@/components/ui/stat-grid";
+import StatusText from "@/components/ui/status-text";
+import DashboardFeatureCard from "@/components/dashboards/dashboard-feature-card";
+
+import {
+  formatDate,
+  projectStatusColors,
+  projectStatusLabels,
+  projectTypeLabels,
+} from "@/constants/project";
+
+type ProjectPageProps = {
+  params: Promise<{ projectId: string }>;
+};
+
+async function ProjectContent({ params }: ProjectPageProps) {
+  const { projectId } = await params;
+
+  const user = await requirePageProjectAccess(projectId, Permission.PROJECT_VIEW);
+
+  const permissions = await getEffectivePermissions(user.role);
+
+  const can = (permission: Permission) => permissions.includes(permission);
+
+  const [project, progress] = await Promise.all([
+    getProjectById(projectId),
+    can(Permission.PROGRESS_VIEW) ? getProjectProgress(projectId) : null,
+  ]);
+
+  if (!project) {
+    notFound();
+  }
+
+  const base = `/dashboard/projects/${projectId}`;
+
+  const details = [
+    { label: "Type", value: projectTypeLabels[project.type] },
+    { label: "Location", value: project.location },
+    { label: "Floors", value: String(project.floors) },
+    { label: "Covered Area", value: `${project.coveredArea.toLocaleString("en-GB")} sq ft` },
+    { label: "Units", value: project.units ? String(project.units) : "Not specified" },
+    { label: "Client", value: project.clientName ?? "Not assigned" },
+    { label: "Start Date", value: formatDate(project.startDate) },
+    { label: "Planned End Date", value: formatDate(project.endDate) },
+    { label: "Created By", value: project.createdByName },
+  ];
+
+  return (
+    <div className="space-y-6 desktop:space-y-8">
+      <PageHeader
+        title={project.name}
+        description="Project specification, planning and verified progress."
+        backHref="/dashboard/projects"
+        backLabel="Back to Projects"
+        actions={
+          can(Permission.PROJECT_MANAGE) ? (
+            <LinkButton href={`${base}/edit`} variant="secondary">
+              Edit Project
+            </LinkButton>
+          ) : undefined
+        }
+      />
+
+      {progress && (
+        <StatGrid
+          label="Project progress"
+          statistics={[
+            {
+              label: "Verified Progress",
+              value: progress.projectPercent,
+              description: "Percent complete, supervisor-verified only",
+              tone: "success",
+            },
+            {
+              label: "Planned Progress Today",
+              value: progress.plannedPercentToday,
+              description: "Percent the CPM schedule expects by today",
+            },
+            {
+              label: "Tasks",
+              value: progress.taskCounts.total,
+              description: `${progress.taskCounts.completed} completed, ${progress.taskCounts.inProgress} in progress`,
+            },
+            {
+              label: "Critical Tasks",
+              value: progress.taskCounts.critical,
+              description: "Tasks on the critical path",
+              tone: "danger",
+            },
+          ]}
+        />
+      )}
+
+      <Card>
+        <CardHeader
+          title="Project Specification"
+          actions={
+            <StatusText
+              label={projectStatusLabels[project.status]}
+              colorClass={projectStatusColors[project.status]}
+            />
+          }
+        />
+
+        <dl className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
+          {details.map((detail) => (
+            <div key={detail.label} className="min-w-0">
+              <dt className="app-description">{detail.label}</dt>
+              <dd className="break-words text-sm font-medium">{detail.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <section className="space-y-4">
+        <h2 className="app-section-title">Project Workspace</h2>
+
+        <div className="app-grid">
+          {can(Permission.TASK_VIEW) && (
+            <DashboardFeatureCard
+              title="Work Breakdown and Tasks"
+              description="Phases, tasks, dependencies, assignments and CPM results."
+              href={`${base}/tasks`}
+              actionLabel="Open Tasks"
+            />
+          )}
+
+          {can(Permission.TASK_VIEW) && (
+            <DashboardFeatureCard
+              title="Schedule and Gantt Chart"
+              description="Planned dates, critical path and verified progress per task."
+              href={`${base}/schedule`}
+              actionLabel="Open Schedule"
+            />
+          )}
+
+          {can(Permission.PROGRESS_VIEW) && (
+            <DashboardFeatureCard
+              title="Progress Monitoring"
+              description="Verified progress by phase and floor, and the planned vs verified S-curve."
+              href={`${base}/progress`}
+              actionLabel="Open Progress"
+            />
+          )}
+
+          <DashboardFeatureCard
+            title="Client Requirements"
+            description="Room-wise requirements and specifications with revision history."
+            href={`${base}/requirements`}
+            actionLabel="Open Requirements"
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function ProjectPage({ params }: ProjectPageProps) {
+  return (
+    <main className="bg-background">
+      <PageContainer>
+        <Suspense fallback={<LoadingCard label="Loading project..." />}>
+          <ProjectContent params={params} />
+        </Suspense>
+      </PageContainer>
+    </main>
+  );
+}

@@ -51,6 +51,10 @@ const canViewAdministration = permissions.includes(
 const canViewPermissions = permissions.includes(
   Permission.PERMISSION_VIEW
 );
+
+const canManageProjectAccess = permissions.includes(
+  Permission.PROJECT_MEMBER_MANAGE
+);
   const users = canViewUsers
     ? await getUsers()
     : [];
@@ -159,6 +163,15 @@ const canViewPermissions = permissions.includes(
   />
 )}
 
+{canManageProjectAccess && (
+  <DashboardFeatureCard
+    title="Project Access"
+    description="Assign users to authorized construction projects."
+    href="/dashboard/admin/projects"
+    actionLabel="Manage Project Access"
+  />
+)}
+
         </div>
       </section>
 
@@ -168,12 +181,6 @@ const canViewPermissions = permissions.includes(
         </h2>
 
         <div className="app-grid">
-          <DashboardFeatureCard
-            title="Project Access"
-            description="Assign users to authorized construction projects."
-          />
-
-
           <DashboardFeatureCard
             title="Project Monitoring"
             description="Monitor construction project performance across the system."

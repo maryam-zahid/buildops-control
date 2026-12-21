@@ -19,6 +19,23 @@ export const Permission = {
 
   PERMISSION_VIEW: "PERMISSION_VIEW",
   PERMISSION_MANAGE: "PERMISSION_MANAGE",
+
+  // Module 1: project access
+  PROJECT_MEMBER_MANAGE: "PROJECT_MEMBER_MANAGE",
+
+  // Module 2: projects, planning and CPM
+  PROJECT_VIEW: "PROJECT_VIEW",
+  PROJECT_MANAGE: "PROJECT_MANAGE",
+  REQUIREMENT_MANAGE: "REQUIREMENT_MANAGE",
+  TASK_VIEW: "TASK_VIEW",
+  TASK_MANAGE: "TASK_MANAGE",
+  TASK_ASSIGN: "TASK_ASSIGN",
+
+  // Module 3: site reporting and verification
+  PROGRESS_SUBMIT: "PROGRESS_SUBMIT",
+  PROGRESS_VERIFY: "PROGRESS_VERIFY",
+  PROGRESS_VIEW: "PROGRESS_VIEW",
+  DAILY_REPORT_MANAGE: "DAILY_REPORT_MANAGE",
 } as const;
 
 export type Permission =
@@ -42,26 +59,45 @@ export const rolePermissions: Readonly<
 
   [Role.PROJECT_MANAGER]: [
     Permission.DASHBOARD_VIEW,
+    Permission.PROJECT_VIEW,
+    Permission.PROJECT_MANAGE,
+    Permission.REQUIREMENT_MANAGE,
+    Permission.TASK_VIEW,
+    Permission.TASK_MANAGE,
+    Permission.TASK_ASSIGN,
+    Permission.PROGRESS_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
     Permission.DASHBOARD_VIEW,
+    Permission.PROJECT_VIEW,
+    Permission.TASK_VIEW,
+    Permission.TASK_ASSIGN,
+    Permission.PROGRESS_VERIFY,
+    Permission.PROGRESS_VIEW,
+    Permission.DAILY_REPORT_MANAGE,
   ],
 
   [Role.WORKER]: [
     Permission.DASHBOARD_VIEW,
+    Permission.TASK_VIEW,
+    Permission.PROGRESS_SUBMIT,
   ],
 
   [Role.PROCUREMENT_OFFICER]: [
     Permission.DASHBOARD_VIEW,
+    Permission.PROJECT_VIEW,
   ],
 
   [Role.ARCHITECT]: [
     Permission.DASHBOARD_VIEW,
+    Permission.PROJECT_VIEW,
   ],
 
   [Role.CLIENT]: [
     Permission.DASHBOARD_VIEW,
+    Permission.PROJECT_VIEW,
+    Permission.PROGRESS_VIEW,
   ],
 };
 

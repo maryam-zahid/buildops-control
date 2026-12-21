@@ -1,0 +1,160 @@
+import "server-only";
+
+import { ProgressReportStatus, TaskStatus } from "@/generated/prisma/enums";
+
+import { prisma } from "@/lib/prisma";
+import { requireProjectAccess } from "@/lib/project-access";
+import { addDays } from "@/lib/cpm";
+import {
+  calculatePlannedPercent,
+  calculateWeightedPercent,
+} from "@/lib/progress";
+
+import { Permission } from "@/constants/permissions";
+
+import type { ProjectProgressSummary } from "@/types/progress.types";
+
+const DAY = 24 * 60 * 60 * 1000;
+const MAX_CURVE_POINTS = 52;
+
+function todayUtc() {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/* ========================================
+   PROJECT PROGRESS (VERIFIED ONLY)
+======================================== */
+
+export async function getProjectProgress(
+  projectId: string
+): Promise<ProjectProgressSummary> {
+  await requireProjectAccess(projectId, Permission.PROGRESS_VIEW);
+
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    select: { startDate: true, endDate: true },
+  });
+
+  const [phases, verifiedReports] = await Promise.all([
+    prisma.projectPhase.findMany({
+      where: { projectId },
+      select: {
+        id: true,
+        name: true,
+        tasks: {
+          select: {
+            id: true,
+            floor: true,
+            status: true,
+            isCritical: true,
+            plannedEffort: true,
+            plannedQuantity: true,
+            verifiedQuantity: true,
+            earlyStart: true,
+            earlyFinish: true,
+          },
+        },
+      },
+      orderBy: { sortOrder: "asc" },
+    }),
+
+    prisma.progressReport.findMany({
+      where: {
+        status: ProgressReportStatus.VERIFIED,
+        task: { projectId },
+      },
+      select: { taskId: true, verifiedQuantity: true, verifiedAt: true },
+    }),
+  ]);
+
+  const tasks = phases.flatMap((phase) => phase.tasks);
+
+  // Floor / zone grid
+
+  const floorGroups = new Map<string, typeof tasks>();
+
+  for (const task of tasks) {
+    const key = task.floor?.trim() || "Unspecified";
+    floorGroups.set(key, [...(floorGroups.get(key) ?? []), task]);
+  }
+
+  // Weekly S-curve: planned (CPM schedule) vs verified (reports by verification date)
+
+  const today = todayUtc();
+  const totalDays = Math.max(
+    7,
+    Math.round((project.endDate.getTime() - project.startDate.getTime()) / DAY)
+  );
+  const weekCount = Math.min(MAX_CURVE_POINTS, Math.ceil(totalDays / 7));
+  const stepDays = Math.ceil(totalDays / weekCount);
+
+  const sCurve: ProjectProgressSummary["sCurve"] = [];
+
+  for (let index = 1; index <= weekCount; index++) {
+    const offset = index * stepDays;
+    const pointDate = addDays(project.startDate, offset);
+
+    let verified: number | null = null;
+
+    if (pointDate.getTime() - stepDays * DAY <= today.getTime()) {
+      const cutoff = Math.min(pointDate.getTime(), today.getTime() + DAY);
+
+      const quantities = new Map<string, number>();
+
+      for (const report of verifiedReports) {
+        if (report.verifiedAt && report.verifiedAt.getTime() < cutoff) {
+          quantities.set(
+            report.taskId,
+            (quantities.get(report.taskId) ?? 0) + (report.verifiedQuantity ?? 0)
+          );
+        }
+      }
+
+      verified = calculateWeightedPercent(
+        tasks.map((task) => ({
+          plannedEffort: task.plannedEffort,
+          plannedQuantity: task.plannedQuantity,
+          verifiedQuantity: quantities.get(task.id) ?? 0,
+        }))
+      );
+    }
+
+    sCurve.push({
+      label: `W${Math.round((offset / 7) * 10) / 10}`.replace(".0", ""),
+      planned: calculatePlannedPercent(tasks, offset),
+      verified,
+    });
+  }
+
+  const elapsedDays = Math.max(
+    0,
+    Math.round((today.getTime() - project.startDate.getTime()) / DAY)
+  );
+
+  return {
+    projectPercent: calculateWeightedPercent(tasks),
+    plannedPercentToday: calculatePlannedPercent(tasks, elapsedDays),
+    taskCounts: {
+      total: tasks.length,
+      notStarted: tasks.filter((task) => task.status === TaskStatus.NOT_STARTED).length,
+      inProgress: tasks.filter((task) => task.status === TaskStatus.IN_PROGRESS).length,
+      completed: tasks.filter((task) => task.status === TaskStatus.COMPLETED).length,
+      critical: tasks.filter((task) => task.isCritical).length,
+    },
+    phases: phases.map((phase) => ({
+      id: phase.id,
+      name: phase.name,
+      percent: calculateWeightedPercent(phase.tasks),
+      taskCount: phase.tasks.length,
+    })),
+    floors: [...floorGroups.entries()]
+      .map(([floor, floorTasks]) => ({
+        floor,
+        percent: calculateWeightedPercent(floorTasks),
+        taskCount: floorTasks.length,
+      }))
+      .sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true })),
+    sCurve,
+  };
+}
