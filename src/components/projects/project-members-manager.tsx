@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import {
   addProjectMemberAction,
+  assignProjectManagerAction,
   removeProjectMemberAction,
 } from "@/actions/project-member.actions";
 
@@ -14,37 +15,91 @@ import ConfirmationDialog from "@/components/ui/confirmation-dialog";
 import FormField from "@/components/ui/form-field";
 import FormMessage from "@/components/ui/form-message";
 
+import { MemberNote } from "@/components/projects/project-team-list";
+
+import { formatDate } from "@/constants/project";
 import { roleLabels } from "@/constants/roles";
 
 import type { ActionState } from "@/types/action.types";
-import type { ProjectMemberItem, UserOption } from "@/types/project.types";
+import type {
+  ProjectMemberItem,
+  ProjectMembersData,
+} from "@/types/project.types";
 
 const initialState: ActionState = { success: false, message: "" };
 
+/* Used by Administration -> Project Access -> Members and by the
+   project's own Members page. Both call the same server actions. */
+
 type ProjectMembersManagerProps = {
-  projectId: string;
-  members: ProjectMemberItem[];
-  availableUsers: UserOption[];
+  data: ProjectMembersData;
 };
 
-function MemberNote({ member }: { member: ProjectMemberItem }) {
-  if (member.isClient) {
-    return <p className="text-xs text-muted">Project client</p>;
-  }
+function ProjectManagerForm({ data }: ProjectMembersManagerProps) {
+  const [state, formAction, pending] = useActionState(
+    assignProjectManagerAction.bind(null, data.project.id),
+    initialState
+  );
 
-  if (member.isCreator) {
-    return <p className="text-xs text-muted">Created this project</p>;
-  }
+  const hasManager = Boolean(data.project.managerId);
 
-  return null;
+  return (
+    <form action={formAction} className="app-card space-y-5" aria-busy={pending}>
+      <CardHeader
+        title={hasManager ? "Reassign Project Manager" : "Assign Project Manager"}
+        description={
+          hasManager
+            ? `Current Project Manager: ${data.project.managerName}. Reassigning removes their access to this project; their past work and audit history are kept.`
+            : "This project has no Project Manager. Assign one so planning can start."
+        }
+      />
+
+      <FormMessage state={state} />
+
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
+        <FormField
+          name="managerId"
+          label="Project Manager"
+          required
+          errors={state.errors?.managerId}
+        >
+          <select
+            id="managerId"
+            name="managerId"
+            required
+            defaultValue=""
+            className="app-input"
+            aria-invalid={Boolean(state.errors?.managerId)}
+          >
+            <option value="" disabled>
+              {data.managerOptions.length === 0
+                ? "No other active Project Manager"
+                : "Select a Project Manager"}
+            </option>
+
+            {data.managerOptions.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+
+        <div className="app-form-actions">
+          <Button type="submit" disabled={pending || data.managerOptions.length === 0}>
+            {pending ? "Saving..." : hasManager ? "Reassign Manager" : "Assign Manager"}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
 }
 
-export default function ProjectMembersManager({
-  projectId,
-  members,
-  availableUsers,
-}: ProjectMembersManagerProps) {
+export default function ProjectMembersManager({ data }: ProjectMembersManagerProps) {
   const router = useRouter();
+
+  const projectId = data.project.id;
+  const { members, availableUsers } = data;
 
   const [state, formAction, pending] = useActionState(
     addProjectMemberAction.bind(null, projectId),
@@ -74,12 +129,14 @@ export default function ProjectMembersManager({
 
   return (
     <div className="min-w-0 space-y-6">
+      <ProjectManagerForm key={data.project.managerId ?? "none"} data={data} />
+
       {/* Assign a user */}
 
       <form action={formAction} className="app-card space-y-5" aria-busy={pending}>
         <CardHeader
-          title="Assign User"
-          description="Only active users can be assigned. Administrators already see every project."
+          title="Add Member"
+          description="Add site supervisors, workers, procurement officers, architects or clients. Administrators already see every project."
         />
 
         <FormMessage state={state} />
@@ -115,7 +172,7 @@ export default function ProjectMembersManager({
 
           <div className="app-form-actions">
             <Button type="submit" disabled={pending || availableUsers.length === 0}>
-              {pending ? "Assigning..." : "Assign to Project"}
+              {pending ? "Adding..." : "Add to Project"}
             </Button>
           </div>
         </fieldset>
@@ -150,6 +207,9 @@ export default function ProjectMembersManager({
                       <span className="text-danger"> · Inactive</span>
                     )}
                   </p>
+                  <p className="text-xs text-muted">
+                    Member since {formatDate(member.addedAt)}
+                  </p>
                   <MemberNote member={member} />
                 </div>
 
@@ -157,7 +217,7 @@ export default function ProjectMembersManager({
                   type="button"
                   variant="danger"
                   size="small"
-                  disabled={removePending || member.isClient}
+                  disabled={removePending || member.isClient || member.isProjectManager}
                   onClick={() => {
                     setRemoveMessage(initialState);
                     setRemoving(member);

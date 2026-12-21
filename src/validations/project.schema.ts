@@ -60,7 +60,10 @@ function endAfterStart<T extends { startDate: Date; endDate: Date }>(
 }
 
 export const createProjectSchema = z
-  .object(projectFields)
+  .object({
+    ...projectFields,
+    managerId: z.string().trim().min(1, "Select the Project Manager."),
+  })
   .superRefine(endAfterStart);
 
 export const updateProjectSchema = z
@@ -73,6 +76,11 @@ export const updateProjectSchema = z
 export const projectMemberSchema = z.object({
   projectId: idSchema,
   userId: idSchema,
+});
+
+export const projectManagerSchema = z.object({
+  projectId: idSchema,
+  managerId: z.string().trim().min(1, "Select a Project Manager."),
 });
 
 export const requirementSchema = z.object({
@@ -95,4 +103,5 @@ export const requirementSchema = z.object({
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 export type ProjectMemberInput = z.infer<typeof projectMemberSchema>;
+export type ProjectManagerInput = z.infer<typeof projectManagerSchema>;
 export type RequirementInput = z.infer<typeof requirementSchema>;

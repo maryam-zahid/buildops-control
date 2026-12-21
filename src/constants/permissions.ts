@@ -22,6 +22,7 @@ export const Permission = {
 
   // Module 1: project access
   PROJECT_MEMBER_MANAGE: "PROJECT_MEMBER_MANAGE",
+  PROJECT_CREATE: "PROJECT_CREATE",
 
   // Module 2: projects, planning and CPM
   PROJECT_VIEW: "PROJECT_VIEW",
@@ -36,6 +37,9 @@ export const Permission = {
   PROGRESS_VERIFY: "PROGRESS_VERIFY",
   PROGRESS_VIEW: "PROGRESS_VIEW",
   DAILY_REPORT_MANAGE: "DAILY_REPORT_MANAGE",
+
+  // Read-only monitoring of a project's site records
+  SITE_REPORT_VIEW: "SITE_REPORT_VIEW",
 } as const;
 
 export type Permission =
@@ -66,6 +70,7 @@ export const rolePermissions: Readonly<
     Permission.TASK_MANAGE,
     Permission.TASK_ASSIGN,
     Permission.PROGRESS_VIEW,
+    Permission.SITE_REPORT_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -76,6 +81,7 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VERIFY,
     Permission.PROGRESS_VIEW,
     Permission.DAILY_REPORT_MANAGE,
+    Permission.SITE_REPORT_VIEW,
   ],
 
   [Role.WORKER]: [

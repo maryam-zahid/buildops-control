@@ -78,7 +78,7 @@ export default function ProjectAccessDirectory({
           title={projects.length === 0 ? "No projects created" : "No matching projects found"}
           description={
             projects.length === 0
-              ? "Projects appear here after a Project Manager creates them."
+              ? "Create a project and assign its Project Manager to get started."
               : "Try a different search term."
           }
         />
@@ -101,6 +101,10 @@ export default function ProjectAccessDirectory({
                   <div>
                     <dt className="app-description">Location</dt>
                     <dd className="text-sm">{project.location}</dd>
+                  </div>
+                  <div>
+                    <dt className="app-description">Project Manager</dt>
+                    <dd className="text-sm">{project.managerName ?? "Not assigned"}</dd>
                   </div>
                   <div>
                     <dt className="app-description">Client</dt>
@@ -133,7 +137,7 @@ export default function ProjectAccessDirectory({
                     <th scope="col" className="p-3">Project</th>
                     <th scope="col" className="p-3">Location</th>
                     <th scope="col" className="p-3">Client</th>
-                    <th scope="col" className="p-3">Created By</th>
+                    <th scope="col" className="p-3">Project Manager</th>
                     <th scope="col" className="p-3">Members</th>
                     <th scope="col" className="p-3">Status</th>
                     <th scope="col" className="p-3">Actions</th>
@@ -149,7 +153,7 @@ export default function ProjectAccessDirectory({
                       <td className="p-3 font-medium">{project.name}</td>
                       <td className="p-3">{project.location}</td>
                       <td className="p-3">{project.clientName ?? "Not assigned"}</td>
-                      <td className="p-3">{project.createdByName}</td>
+                      <td className="p-3">{project.managerName ?? "Not assigned"}</td>
                       <td className="p-3 tabular-nums">{project.memberCount}</td>
                       <td className="p-3">
                         <StatusText

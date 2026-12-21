@@ -33,7 +33,9 @@ export async function createProjectAction(
   let projectId: string;
 
   try {
-    const project = await createProject(formFields(formData, projectKeys));
+    const project = await createProject(
+      formFields(formData, [...projectKeys, "managerId"])
+    );
     projectId = project.id;
   } catch (error) {
     return toActionState(error, "Unable to create the project.");

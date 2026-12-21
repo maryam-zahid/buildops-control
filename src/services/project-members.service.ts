@@ -5,16 +5,26 @@ import { Role } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
+import { requireProjectAccess } from "@/lib/project-access";
+import {
+  assertProjectManagerUser,
+  findProjectManager,
+  projectManagerMemberFilter,
+} from "@/lib/project-manager";
 
 import { Permission } from "@/constants/permissions";
 
 import { createAuditLog } from "@/services/audit.service";
 
-import { projectMemberSchema } from "@/validations/project.schema";
+import {
+  projectManagerSchema,
+  projectMemberSchema,
+} from "@/validations/project.schema";
 
 import type {
   ProjectAccessItem,
   ProjectMemberItem,
+  ProjectMembersData,
   UserOption,
 } from "@/types/project.types";
 
@@ -36,6 +46,12 @@ export async function getProjectAccessOverview(): Promise<
       location: true,
       client: { select: { firstName: true, lastName: true } },
       createdBy: { select: { firstName: true, lastName: true } },
+      members: {
+        where: projectManagerMemberFilter,
+        select: { user: { select: { firstName: true, lastName: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 1,
+      },
       _count: { select: { members: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -49,21 +65,26 @@ export async function getProjectAccessOverview(): Promise<
     clientName: project.client
       ? `${project.client.firstName} ${project.client.lastName}`
       : null,
+    managerName: project.members[0]
+      ? `${project.members[0].user.firstName} ${project.members[0].user.lastName}`
+      : null,
     createdByName: `${project.createdBy.firstName} ${project.createdBy.lastName}`,
     memberCount: project._count.members,
   }));
 }
 
-export async function getProjectMembersForAdmin(projectId: string) {
-  await requirePermission(Permission.PROJECT_MEMBER_MANAGE);
+/* Shared loader for both membership screens. */
 
+async function loadProjectMembers(
+  projectId: string,
+  includeOptions: boolean
+): Promise<ProjectMembersData | null> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: {
       id: true,
       name: true,
       clientId: true,
-      createdById: true,
       members: {
         select: {
           createdAt: true,
@@ -87,17 +108,7 @@ export async function getProjectMembersForAdmin(projectId: string) {
     return null;
   }
 
-  const memberIds = new Set(project.members.map((member) => member.user.id));
-
-  const candidates = await prisma.user.findMany({
-    where: {
-      isActive: true,
-      role: { not: Role.SYSTEM_ADMIN },
-      id: { notIn: [...memberIds] },
-    },
-    select: { id: true, firstName: true, lastName: true, role: true },
-    orderBy: [{ role: "asc" }, { firstName: "asc" }],
-  });
+  const manager = await findProjectManager(prisma, project.id);
 
   const members: ProjectMemberItem[] = project.members.map((member) => ({
     userId: member.user.id,
@@ -108,20 +119,70 @@ export async function getProjectMembersForAdmin(projectId: string) {
     isActive: member.user.isActive,
     addedAt: member.createdAt.toISOString(),
     isClient: member.user.id === project.clientId,
-    isCreator: member.user.id === project.createdById,
+    isProjectManager: member.user.id === manager?.id,
   }));
 
-  const availableUsers: UserOption[] = candidates.map((user) => ({
-    id: user.id,
-    name: `${user.firstName} ${user.lastName}`,
-    role: user.role,
-  }));
+  let availableUsers: UserOption[] = [];
+  let managerOptions: UserOption[] = [];
+
+  if (includeOptions) {
+    const memberIds = project.members.map((member) => member.user.id);
+
+    // Project Managers are set through "Assign Project Manager",
+    // so they are not offered in the general member list.
+
+    const candidates = await prisma.user.findMany({
+      where: {
+        isActive: true,
+        role: { notIn: [Role.SYSTEM_ADMIN] },
+        id: { notIn: memberIds },
+      },
+      select: { id: true, firstName: true, lastName: true, role: true },
+      orderBy: [{ role: "asc" }, { firstName: "asc" }],
+    });
+
+    const toOption = (user: (typeof candidates)[number]): UserOption => ({
+      id: user.id,
+      name: `${user.firstName} ${user.lastName}`,
+      role: user.role,
+    });
+
+    availableUsers = candidates
+      .filter((user) => user.role !== Role.PROJECT_MANAGER)
+      .map(toOption);
+
+    managerOptions = candidates
+      .filter((user) => user.role === Role.PROJECT_MANAGER)
+      .map(toOption);
+  }
 
   return {
-    project: { id: project.id, name: project.name },
+    project: {
+      id: project.id,
+      name: project.name,
+      managerId: manager?.id ?? null,
+      managerName: manager ? `${manager.firstName} ${manager.lastName}` : null,
+    },
     members,
     availableUsers,
+    managerOptions,
   };
+}
+
+/* Administrator: members plus the users that can be added. */
+
+export async function getProjectMembersForAdmin(projectId: string) {
+  await requirePermission(Permission.PROJECT_MEMBER_MANAGE);
+
+  return loadProjectMembers(projectId, true);
+}
+
+/* Project members (any role with project access): read-only team list. */
+
+export async function getProjectTeam(projectId: string) {
+  await requireProjectAccess(projectId, Permission.PROJECT_VIEW);
+
+  return loadProjectMembers(projectId, false);
 }
 
 export async function addProjectMember(input: unknown) {
@@ -167,6 +228,15 @@ export async function addProjectMember(input: unknown) {
       if (user.role === Role.SYSTEM_ADMIN) {
         throw new DomainError(
           "Administrators already have access to every project.",
+          "userId"
+        );
+      }
+
+      // One Project Manager per project, set via assignProjectManager.
+
+      if (user.role === Role.PROJECT_MANAGER) {
+        throw new DomainError(
+          "Use \"Assign Project Manager\" to set or change the project's manager.",
           "userId"
         );
       }
@@ -243,6 +313,12 @@ export async function removeProjectMember(input: unknown) {
         );
       }
 
+      if (membership.user.role === Role.PROJECT_MANAGER) {
+        throw new DomainError(
+          "Every project needs a Project Manager. Assign a different Project Manager instead of removing this one."
+        );
+      }
+
       const [supervisedTasks, activeAssignments] = await Promise.all([
         tx.task.count({
           where: { projectId: project.id, supervisorId: data.userId },
@@ -272,6 +348,96 @@ export async function removeProjectMember(input: unknown) {
           entityId: project.id,
           description: `Removed ${membership.user.firstName} ${membership.user.lastName} from project ${project.name}.`,
           metadata: { userId: data.userId, role: membership.user.role },
+        },
+        tx
+      );
+
+      return { changed: true };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+/* ========================================
+   PROJECT MANAGER ASSIGNMENT
+   Exactly one Project Manager per project. Reassignment removes the
+   previous manager's membership (their past records and audit history
+   stay) and adds the new manager in the same transaction.
+======================================== */
+
+export async function assignProjectManager(input: unknown) {
+  const admin = await requirePermission(Permission.PROJECT_MEMBER_MANAGE);
+
+  const data = projectManagerSchema.parse(input);
+
+  return prisma.$transaction(
+    async (tx) => {
+      const project = await tx.project.findUnique({
+        where: { id: data.projectId },
+        select: { id: true, name: true },
+      });
+
+      if (!project) {
+        throw new DomainError("Project not found.");
+      }
+
+      const manager = await assertProjectManagerUser(tx, data.managerId);
+
+      const currentManagers = await tx.projectMember.findMany({
+        where: { projectId: project.id, ...projectManagerMemberFilter },
+        select: {
+          id: true,
+          user: { select: { id: true, firstName: true, lastName: true } },
+        },
+      });
+
+      const alreadyOnlyManager =
+        currentManagers.length === 1 &&
+        currentManagers[0].user.id === manager.id;
+
+      if (alreadyOnlyManager) {
+        return { changed: false };
+      }
+
+      const previous = currentManagers.filter(
+        (membership) => membership.user.id !== manager.id
+      );
+
+      if (previous.length > 0) {
+        await tx.projectMember.deleteMany({
+          where: { id: { in: previous.map((membership) => membership.id) } },
+        });
+      }
+
+      await tx.projectMember.upsert({
+        where: {
+          projectId_userId: { projectId: project.id, userId: manager.id },
+        },
+        create: {
+          projectId: project.id,
+          userId: manager.id,
+          addedById: admin.id,
+        },
+        update: {},
+      });
+
+      const previousNames = previous
+        .map((membership) => `${membership.user.firstName} ${membership.user.lastName}`)
+        .join(", ");
+
+      await createAuditLog(
+        {
+          actorId: admin.id,
+          action: "PROJECT_MANAGER_ASSIGNED",
+          entityType: "Project",
+          entityId: project.id,
+          description: previousNames
+            ? `Reassigned project ${project.name} from ${previousNames} to ${manager.firstName} ${manager.lastName}.`
+            : `Assigned ${manager.firstName} ${manager.lastName} as Project Manager of ${project.name}.`,
+          metadata: {
+            managerId: manager.id,
+            previousManagerIds: previous.map((membership) => membership.user.id),
+          },
         },
         tx
       );

@@ -20,13 +20,18 @@ async function ProjectsContent() {
     getEffectivePermissions(user.role),
   ]);
 
-  const canCreate = permissions.includes(Permission.PROJECT_MANAGE);
+  // Only the administrator holds PROJECT_CREATE.
+  const canCreate = permissions.includes(Permission.PROJECT_CREATE);
 
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
         title="Projects"
-        description="Construction projects you are a member of."
+        description={
+          canCreate
+            ? "Every construction project in the system."
+            : "Construction projects you are assigned to."
+        }
         actions={
           canCreate ? (
             <LinkButton href="/dashboard/projects/create">Create Project</LinkButton>

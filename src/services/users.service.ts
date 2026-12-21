@@ -227,6 +227,23 @@ const admin = await requireAllPermissions([
         }
       }
 
+      // Project roles carry project responsibilities. A role change must not
+      // leave a project without its manager, or give a project two managers.
+
+      if (existingUser.role !== data.role) {
+        const memberships = await tx.projectMember.count({
+          where: { userId: existingUser.id },
+        });
+
+        if (memberships > 0) {
+          throw new UserManagementError(
+            existingUser.role === Role.PROJECT_MANAGER
+              ? "This Project Manager is assigned to projects. Reassign those projects before changing the role."
+              : "This user is a member of projects. Remove them from those projects before changing the role."
+          );
+        }
+      }
+
       // Identify changed fields
 
       const changedFields: string[] = [];

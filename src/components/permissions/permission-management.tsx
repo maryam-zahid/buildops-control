@@ -78,6 +78,7 @@ const permissionLabels: Record<
   PERMISSION_MANAGE: "Manage Permissions",
 
   PROJECT_MEMBER_MANAGE: "Manage Project Access",
+  PROJECT_CREATE: "Create Projects",
 
   PROJECT_VIEW: "View Projects",
 
@@ -98,6 +99,7 @@ const permissionLabels: Record<
   PROGRESS_VIEW: "View Verified Progress",
 
   DAILY_REPORT_MANAGE: "Manage Daily Site Reports",
+  SITE_REPORT_VIEW: "View Project Site Reports",
 };
 
 /* ========================================

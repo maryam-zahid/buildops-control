@@ -14,6 +14,7 @@ export type ProjectListItem = {
   startDate: string;
   endDate: string;
   clientName: string | null;
+  managerName: string | null;
   memberCount: number;
   taskCount: number;
   progressPercent: number;
@@ -32,6 +33,8 @@ export type ProjectDetails = {
   status: ProjectStatus;
   clientId: string | null;
   clientName: string | null;
+  managerId: string | null;
+  managerName: string | null;
   createdByName: string;
 };
 
@@ -44,7 +47,7 @@ export type ProjectMemberItem = {
   isActive: boolean;
   addedAt: string;
   isClient: boolean;
-  isCreator: boolean;
+  isProjectManager: boolean;
 };
 
 export type UserOption = {
@@ -69,6 +72,22 @@ export type ProjectAccessItem = {
   status: ProjectStatus;
   location: string;
   clientName: string | null;
+  managerName: string | null;
   createdByName: string;
   memberCount: number;
+};
+
+/* Everything the project membership screens need. Used by both
+   Administration -> Project Access and the project's own Members page. */
+
+export type ProjectMembersData = {
+  project: {
+    id: string;
+    name: string;
+    managerId: string | null;
+    managerName: string | null;
+  };
+  members: ProjectMemberItem[];
+  availableUsers: UserOption[];
+  managerOptions: UserOption[];
 };

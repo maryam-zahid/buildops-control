@@ -131,3 +131,31 @@ export function formatQuantity(
 
   return unit ? `${formatted} ${unit}` : formatted;
 }
+
+/* ========================================
+   PERCENT FORMATTING
+   Progress values are stored with one decimal place.
+   Display: at most one decimal, no trailing ".0".
+======================================== */
+
+function roundPercent(value: number) {
+  const rounded = Math.round(value * 10) / 10;
+
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function formatPercent(value: number) {
+  return `${roundPercent(value)}%`;
+}
+
+/* Difference between two percentages, in percentage points. */
+
+export function formatPercentPoints(value: number) {
+  const rounded = roundPercent(value);
+
+  if (rounded === 0) {
+    return "0 pp";
+  }
+
+  return `${rounded > 0 ? "+" : "\u2212"}${Math.abs(rounded)} pp`;
+}

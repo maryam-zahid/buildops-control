@@ -5,7 +5,13 @@ import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { AuthorizationError } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
+import {
+  assertProjectManagerUser,
+  findProjectManager,
+  projectManagerMemberFilter,
+} from "@/lib/project-manager";
 import { calculateWeightedPercent } from "@/lib/progress";
 import {
   projectScopeFor,
@@ -51,6 +57,12 @@ export async function getProjects(): Promise<ProjectListItem[]> {
       startDate: true,
       endDate: true,
       client: { select: { firstName: true, lastName: true } },
+      members: {
+        where: projectManagerMemberFilter,
+        select: { user: { select: { firstName: true, lastName: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 1,
+      },
       _count: { select: { members: true } },
       tasks: {
         select: {
@@ -75,6 +87,9 @@ export async function getProjects(): Promise<ProjectListItem[]> {
     clientName: project.client
       ? `${project.client.firstName} ${project.client.lastName}`
       : null,
+    managerName: project.members[0]
+      ? `${project.members[0].user.firstName} ${project.members[0].user.lastName}`
+      : null,
     memberCount: project._count.members,
     taskCount: project.tasks.length,
     progressPercent: calculateWeightedPercent(project.tasks),
@@ -98,6 +113,8 @@ export async function getProjectById(
     return null;
   }
 
+  const manager = await findProjectManager(prisma, project.id);
+
   return {
     id: project.id,
     name: project.name,
@@ -113,6 +130,8 @@ export async function getProjectById(
     clientName: project.client
       ? `${project.client.firstName} ${project.client.lastName}`
       : null,
+    managerId: manager?.id ?? null,
+    managerName: manager ? `${manager.firstName} ${manager.lastName}` : null,
     createdByName: `${project.createdBy.firstName} ${project.createdBy.lastName}`,
   };
 }
@@ -132,6 +151,24 @@ export async function getClientOptions(): Promise<UserOption[]> {
     id: client.id,
     name: `${client.firstName} ${client.lastName}`,
     role: client.role,
+  }));
+}
+
+/* Active Project Manager accounts for the Create Project form. */
+
+export async function getProjectManagerOptions(): Promise<UserOption[]> {
+  await requirePermission(Permission.PROJECT_CREATE);
+
+  const managers = await prisma.user.findMany({
+    where: { role: Role.PROJECT_MANAGER, isActive: true },
+    select: { id: true, firstName: true, lastName: true, role: true },
+    orderBy: { firstName: "asc" },
+  });
+
+  return managers.map((manager) => ({
+    id: manager.id,
+    name: `${manager.firstName} ${manager.lastName}`,
+    role: manager.role,
   }));
 }
 
@@ -168,11 +205,22 @@ async function ensureMember(
 }
 
 export async function createProject(input: unknown) {
-  const user = await requirePermission(Permission.PROJECT_MANAGE);
+  // Only the System Administrator creates projects. PROJECT_CREATE is a
+  // protected administrator key, and the role is checked again here.
+
+  const admin = await requirePermission(Permission.PROJECT_CREATE);
+
+  if (admin.role !== Role.SYSTEM_ADMIN) {
+    throw new AuthorizationError(
+      "Only the System Administrator can create projects."
+    );
+  }
 
   const data = createProjectSchema.parse(input);
 
   return prisma.$transaction(async (tx) => {
+    const manager = await assertProjectManagerUser(tx, data.managerId);
+
     await assertClient(tx, data.clientId);
 
     const project = await tx.project.create({
@@ -186,31 +234,44 @@ export async function createProject(input: unknown) {
         startDate: data.startDate,
         endDate: data.endDate,
         clientId: data.clientId,
-        createdById: user.id,
+        createdById: admin.id,
       },
     });
 
-    // The creating Project Manager and the selected client join automatically.
+    // The assigned Project Manager and the selected client join automatically.
 
-    await ensureMember(tx, project.id, user.id, user.id);
+    await ensureMember(tx, project.id, manager.id, admin.id);
 
     if (data.clientId) {
-      await ensureMember(tx, project.id, data.clientId, user.id);
+      await ensureMember(tx, project.id, data.clientId, admin.id);
     }
 
     await createAuditLog(
       {
-        actorId: user.id,
+        actorId: admin.id,
         action: "PROJECT_CREATED",
         entityType: "Project",
         entityId: project.id,
         description: `Created project ${project.name}.`,
         metadata: {
           type: project.type,
+          managerId: manager.id,
           clientId: project.clientId,
           startDate: data.startDate.toISOString().slice(0, 10),
           endDate: data.endDate.toISOString().slice(0, 10),
         },
+      },
+      tx
+    );
+
+    await createAuditLog(
+      {
+        actorId: admin.id,
+        action: "PROJECT_MANAGER_ASSIGNED",
+        entityType: "Project",
+        entityId: project.id,
+        description: `Assigned ${manager.firstName} ${manager.lastName} as Project Manager of ${project.name}.`,
+        metadata: { managerId: manager.id, previousManagerIds: [] },
       },
       tx
     );
@@ -229,6 +290,18 @@ export async function updateProject(projectId: string, input: unknown) {
 
     if (!existing) {
       throw new DomainError("Project not found.");
+    }
+
+    const clientChanged = existing.clientId !== data.clientId;
+
+    // Choosing the client decides who can see the project, so it is an
+    // administrator decision. The assigned Project Manager can edit the rest.
+
+    if (clientChanged && user.role !== Role.SYSTEM_ADMIN) {
+      throw new DomainError(
+        "Only the administrator can change the project client.",
+        "clientId"
+      );
     }
 
     await assertClient(tx, data.clientId);
@@ -279,8 +352,18 @@ export async function updateProject(projectId: string, input: unknown) {
       },
     });
 
-    if (data.clientId && data.clientId !== existing.clientId) {
-      await ensureMember(tx, projectId, data.clientId, user.id);
+    if (clientChanged) {
+      // The previous client loses access; the new client gains it.
+
+      if (existing.clientId) {
+        await tx.projectMember.deleteMany({
+          where: { projectId, userId: existing.clientId },
+        });
+      }
+
+      if (data.clientId) {
+        await ensureMember(tx, projectId, data.clientId, user.id);
+      }
     }
 
     // Planned dates are offsets from the project start date.
@@ -299,6 +382,7 @@ export async function updateProject(projectId: string, input: unknown) {
         metadata: {
           changedFields,
           previousStatus: existing.status,
+          previousClientId: clientChanged ? existing.clientId : undefined,
           newStatus: data.status,
         },
       },

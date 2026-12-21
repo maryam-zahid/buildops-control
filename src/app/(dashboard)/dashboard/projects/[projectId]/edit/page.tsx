@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
+import { Role } from "@/generated/prisma/enums";
+
 import { requirePageProjectAccess } from "@/lib/project-access";
 import { Permission } from "@/constants/permissions";
 import {
@@ -20,7 +22,7 @@ type EditProjectPageProps = {
 async function EditProjectContent({ params }: EditProjectPageProps) {
   const { projectId } = await params;
 
-  await requirePageProjectAccess(projectId, Permission.PROJECT_MANAGE);
+  const user = await requirePageProjectAccess(projectId, Permission.PROJECT_MANAGE);
 
   const [project, clients] = await Promise.all([
     getProjectById(projectId),
@@ -35,12 +37,17 @@ async function EditProjectContent({ params }: EditProjectPageProps) {
     <>
       <PageHeader
         title="Edit Project"
-        description="Update the project specification, client, schedule and status."
+        description="Update the project specification, schedule and status. The Project Manager and client are assigned by the administrator."
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="Back to Project"
       />
 
-      <ProjectForm key={project.id} project={project} clients={clients} />
+      <ProjectForm
+        key={project.id}
+        project={project}
+        clients={clients}
+        canChangeClient={user.role === Role.SYSTEM_ADMIN}
+      />
     </>
   );
 }

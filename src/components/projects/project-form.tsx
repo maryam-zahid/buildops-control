@@ -25,9 +25,18 @@ const initialState: ActionState = { success: false, message: "" };
 type ProjectFormProps = {
   project?: ProjectDetails;
   clients: UserOption[];
+  // Create mode only: active Project Manager accounts.
+  managers?: UserOption[];
+  // Only the administrator chooses or changes the client.
+  canChangeClient: boolean;
 };
 
-export default function ProjectForm({ project, clients }: ProjectFormProps) {
+export default function ProjectForm({
+  project,
+  clients,
+  managers = [],
+  canChangeClient,
+}: ProjectFormProps) {
   const isEdit = Boolean(project);
 
   const action = project
@@ -47,6 +56,7 @@ export default function ProjectForm({ project, clients }: ProjectFormProps) {
       startDate: project?.startDate.slice(0, 10) ?? "",
       endDate: project?.endDate.slice(0, 10) ?? "",
       clientId: project?.clientId ?? "",
+      managerId: "",
       status: project?.status ?? "PLANNING",
     },
     state
@@ -104,21 +114,55 @@ export default function ProjectForm({ project, clients }: ProjectFormProps) {
             <input type="number" min={1} step={1} className="app-input" {...bind("units", true)} />
           </FormField>
 
-          <FormField
-            name="clientId"
-            label="Client"
-            description="The selected client is added to the project automatically."
-            errors={errors.clientId}
-          >
-            <select className="app-input" {...bind("clientId", true)}>
-              <option value="">No client yet</option>
-              {clients.map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
+          {!isEdit && (
+            <FormField
+              name="managerId"
+              label="Project Manager"
+              required
+              description="The Project Manager is added to the project and manages its planning."
+              errors={errors.managerId}
+            >
+              <select required className="app-input" {...bind("managerId", true)}>
+                <option value="" disabled>
+                  Select a Project Manager
                 </option>
-              ))}
-            </select>
-          </FormField>
+                {managers.map((manager) => (
+                  <option key={manager.id} value={manager.id}>
+                    {manager.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+
+          {canChangeClient ? (
+            <FormField
+              name="clientId"
+              label="Client"
+              description="The selected client is added to the project automatically."
+              errors={errors.clientId}
+            >
+              <select className="app-input" {...bind("clientId", true)}>
+                <option value="">No client yet</option>
+                {clients.map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          ) : (
+            <div className="min-w-0 space-y-2">
+              <p className="app-label">Client</p>
+              <p className="text-sm font-medium">
+                {project?.clientName ?? "Not assigned"}
+              </p>
+              <p className="app-description">
+                Only the administrator can change the client.
+              </p>
+              <input type="hidden" name="clientId" value={project?.clientId ?? ""} />
+            </div>
+          )}
         </div>
       </fieldset>
 
@@ -162,7 +206,7 @@ export default function ProjectForm({ project, clients }: ProjectFormProps) {
           Cancel
         </LinkButton>
 
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || (!isEdit && managers.length === 0)}>
           {pending
             ? "Saving..."
             : isEdit

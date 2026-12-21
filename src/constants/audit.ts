@@ -14,6 +14,7 @@ export const auditActionLabels: Record<
 
   PROJECT_MEMBER_ADDED: "Project Member Added",
   PROJECT_MEMBER_REMOVED: "Project Member Removed",
+  PROJECT_MANAGER_ASSIGNED: "Project Manager Assigned",
 
   PROJECT_CREATED: "Project Created",
   PROJECT_UPDATED: "Project Updated",
@@ -62,6 +63,7 @@ export function getAuditActionColor(
     case "USER_ACTIVATED":
     case "PROJECT_CREATED":
     case "PROJECT_MEMBER_ADDED":
+    case "PROJECT_MANAGER_ASSIGNED":
     case "PROGRESS_VERIFIED":
     case "PROGRESS_CORRECTED":
       return "text-success";

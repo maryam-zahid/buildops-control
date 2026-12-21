@@ -6,6 +6,7 @@ import { getProjectAccessOverview } from "@/services/project-members.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
+import { LinkButton } from "@/components/ui/button";
 import LoadingCard from "@/components/ui/loading-card";
 import StatGrid from "@/components/ui/stat-grid";
 import ProjectAccessDirectory from "@/components/projects/project-access-directory";
@@ -21,9 +22,10 @@ async function ProjectAccessContent() {
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
         title="Project Access"
-        description="Assign users to individual construction projects. Users only see records of projects they belong to."
+        description="Create projects, assign their Project Managers and add members. Users only see records of projects they belong to."
         backHref="/dashboard/admin"
         backLabel="Back to Administration"
+        actions={<LinkButton href="/dashboard/projects/create">Create Project</LinkButton>}
       />
 
       <StatGrid
@@ -31,6 +33,12 @@ async function ProjectAccessContent() {
         statistics={[
           { label: "Projects", value: projects.length, description: "Registered construction projects" },
           { label: "Project Memberships", value: members, description: "User assignments across projects" },
+          {
+            label: "Without Project Manager",
+            value: projects.filter((project) => !project.managerName).length,
+            description: "Projects that need a manager assigned",
+            tone: "danger",
+          },
           {
             label: "Without Client",
             value: projects.filter((project) => !project.clientName).length,

@@ -29,16 +29,12 @@ async function ProjectMembersContent({ params }: ProjectMembersPageProps) {
     <>
       <PageHeader
         title={`Members: ${data.project.name}`}
-        description="The Project Manager who created the project and its client were added automatically."
+        description="Assign the Project Manager and add or remove members. The same changes appear on the project's own Members page."
         backHref="/dashboard/admin/projects"
         backLabel="Back to Project Access"
       />
 
-      <ProjectMembersManager
-        projectId={projectId}
-        members={data.members}
-        availableUsers={data.availableUsers}
-      />
+      <ProjectMembersManager data={data} />
     </>
   );
 }

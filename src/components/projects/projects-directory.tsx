@@ -14,6 +14,7 @@ import {
   projectStatusLabels,
   projectStatusOptions,
   projectTypeLabels,
+  formatPercent,
 } from "@/constants/project";
 
 import type { ProjectStatus } from "@/generated/prisma/enums";
@@ -218,7 +219,7 @@ export default function ProjectsDirectory({
                           label={`${project.name} verified progress`}
                           showValue={false}
                         />
-                        <span className="text-xs text-muted">{project.progressPercent}%</span>
+                        <span className="text-xs text-muted">{formatPercent(project.progressPercent)}</span>
                       </td>
                       <td className="p-3">
                         <StatusText
