@@ -14,6 +14,7 @@ import {
   taskPriorityLabels,
   taskStatusColors,
   taskStatusLabels,
+  formatPercent,
 } from "@/constants/project";
 
 import type { TaskStatus } from "@/generated/prisma/enums";
@@ -238,7 +239,7 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                           </td>
                           <td className="p-3"><CriticalMark task={task} /></td>
                           <td className="p-3">{task.supervisorName ?? "Not assigned"}</td>
-                          <td className="p-3 tabular-nums">{task.progressPercent}%</td>
+                          <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
                           <td className="p-3">
                             <StatusText label={taskStatusLabels[task.status]} colorClass={taskStatusColors[task.status]} />
                           </td>

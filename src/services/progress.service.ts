@@ -79,7 +79,11 @@ export async function getProjectProgress(
     floorGroups.set(key, [...(floorGroups.get(key) ?? []), task]);
   }
 
-  // Weekly S-curve: planned (CPM schedule) vs verified (reports by verification date)
+  // Weekly S-curve: planned (CPM schedule) vs verified (reports by verification date).
+  // Point 0 is the project start. A point shows verified progress when its date
+  // has passed, and the first point that is still ahead of today shows the
+  // progress verified so far. Work verified before the planned start date
+  // therefore appears at the start point instead of disappearing.
 
   const today = todayUtc();
   const totalDays = Math.max(
@@ -89,35 +93,41 @@ export async function getProjectProgress(
   const weekCount = Math.min(MAX_CURVE_POINTS, Math.ceil(totalDays / 7));
   const stepDays = Math.ceil(totalDays / weekCount);
 
-  const sCurve: ProjectProgressSummary["sCurve"] = [];
+  const verifiedUntil = (cutoff: number) => {
+    const quantities = new Map<string, number>();
 
-  for (let index = 1; index <= weekCount; index++) {
+    for (const report of verifiedReports) {
+      if (report.verifiedAt && report.verifiedAt.getTime() < cutoff) {
+        quantities.set(
+          report.taskId,
+          (quantities.get(report.taskId) ?? 0) + (report.verifiedQuantity ?? 0)
+        );
+      }
+    }
+
+    return calculateWeightedPercent(
+      tasks.map((task) => ({
+        plannedEffort: task.plannedEffort,
+        plannedQuantity: task.plannedQuantity,
+        verifiedQuantity: quantities.get(task.id) ?? 0,
+      }))
+    );
+  };
+
+  const sCurve: ProjectProgressSummary["sCurve"] = [];
+  let currentPointShown = false;
+
+  for (let index = 0; index <= weekCount; index++) {
     const offset = index * stepDays;
     const pointDate = addDays(project.startDate, offset);
 
     let verified: number | null = null;
 
-    if (pointDate.getTime() - stepDays * DAY <= today.getTime()) {
-      const cutoff = Math.min(pointDate.getTime(), today.getTime() + DAY);
-
-      const quantities = new Map<string, number>();
-
-      for (const report of verifiedReports) {
-        if (report.verifiedAt && report.verifiedAt.getTime() < cutoff) {
-          quantities.set(
-            report.taskId,
-            (quantities.get(report.taskId) ?? 0) + (report.verifiedQuantity ?? 0)
-          );
-        }
-      }
-
-      verified = calculateWeightedPercent(
-        tasks.map((task) => ({
-          plannedEffort: task.plannedEffort,
-          plannedQuantity: task.plannedQuantity,
-          verifiedQuantity: quantities.get(task.id) ?? 0,
-        }))
-      );
+    if (pointDate.getTime() <= today.getTime()) {
+      verified = verifiedUntil(pointDate.getTime() + DAY);
+    } else if (!currentPointShown) {
+      verified = verifiedUntil(today.getTime() + DAY);
+      currentPointShown = true;
     }
 
     sCurve.push({
@@ -133,6 +143,7 @@ export async function getProjectProgress(
   );
 
   return {
+    isBeforePlannedStart: project.startDate.getTime() > today.getTime(),
     projectPercent: calculateWeightedPercent(tasks),
     plannedPercentToday: calculatePlannedPercent(tasks, elapsedDays),
     taskCounts: {

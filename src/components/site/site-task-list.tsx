@@ -10,6 +10,7 @@ import {
   taskPriorityLabels,
   taskStatusColors,
   taskStatusLabels,
+  formatPercent,
 } from "@/constants/project";
 
 import type { WorkerTaskItem } from "@/types/progress.types";
@@ -122,7 +123,7 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                     <td className="p-3">
                       <StatusText label={taskPriorityLabels[task.priority]} colorClass={taskPriorityColors[task.priority]} />
                     </td>
-                    <td className="p-3 tabular-nums">{task.progressPercent}%</td>
+                    <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
                     {task.activeWorkers !== undefined && (
                       <td className="p-3 tabular-nums">{task.activeWorkers}</td>
                     )}

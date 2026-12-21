@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { formatDate } from "@/constants/project";
+import { formatDate, formatPercent } from "@/constants/project";
 
 import type { PhaseWithTasks } from "@/types/task.types";
 
@@ -121,7 +121,7 @@ export default function GanttChart({
                           : "border-info bg-info/15"
                       }`}
                       style={{ left, width }}
-                      title={`${task.name}: ${task.progressPercent}% verified${task.isCritical ? " (critical)" : `, float ${task.totalFloat ?? 0} days`}`}
+                      title={`${task.name}: ${formatPercent(task.progressPercent)} verified${task.isCritical ? " (critical)" : `, float ${task.totalFloat ?? 0} days`}`}
                     >
                       <div
                         className="h-full bg-primary"

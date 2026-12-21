@@ -22,9 +22,12 @@ import type { ProgressReportItem } from "@/types/progress.types";
 export default function SubmissionsList({
   reports,
   canAddEvidence,
+  showWorker = false,
 }: {
   reports: ProgressReportItem[];
   canAddEvidence: boolean;
+  // Monitoring views list reports from many workers.
+  showWorker?: boolean;
 }) {
   const [statusFilter, setStatusFilter] = useState<ProgressReportStatus | "ALL">("ALL");
 
@@ -75,7 +78,9 @@ export default function SubmissionsList({
           title={reports.length === 0 ? "No submissions yet" : "No matching submissions"}
           description={
             reports.length === 0
-              ? "Progress you submit from My Tasks appears here with your supervisor's decision."
+              ? showWorker
+                ? "Worker progress reports for this project appear here."
+                : "Progress you submit from My Tasks appears here with your supervisor's decision."
               : "Try another status."
           }
         />
@@ -86,7 +91,9 @@ export default function SubmissionsList({
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="break-words text-lg font-semibold">{report.taskName}</h3>
-                  <p className="text-sm text-muted">{report.projectName}</p>
+                  <p className="text-sm text-muted">
+                    {showWorker ? `${report.projectName} · ${report.workerName}` : report.projectName}
+                  </p>
                 </div>
                 <StatusText
                   label={reportStatusLabels[report.status]}
@@ -116,6 +123,20 @@ export default function SubmissionsList({
                   </div>
                 )}
               </dl>
+
+              {report.note && (
+                <p className="text-sm">
+                  <span className="text-muted">Worker note: </span>
+                  {report.note}
+                </p>
+              )}
+
+              {report.delayReason && (
+                <p className="text-sm text-warning">
+                  <span className="font-medium">Delay reason: </span>
+                  {report.delayReason}
+                </p>
+              )}
 
               {report.feedback && (
                 <p className="rounded-lg bg-surface-hover p-3 text-sm">

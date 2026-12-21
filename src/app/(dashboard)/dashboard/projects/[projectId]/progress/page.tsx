@@ -15,6 +15,12 @@ import ProgressBar from "@/components/ui/progress-bar";
 import StatGrid from "@/components/ui/stat-grid";
 import SCurveChart from "@/components/progress/s-curve-chart";
 
+import {
+  formatDate,
+  formatPercent,
+  formatPercentPoints,
+} from "@/constants/project";
+
 type ProgressPageProps = {
   params: Promise<{ projectId: string }>;
 };
@@ -38,6 +44,15 @@ async function ProgressContent({ params }: ProgressPageProps) {
 
   const gap = Math.round((progress.projectPercent - progress.plannedPercentToday) * 10) / 10;
 
+  const notStarted = progress.isBeforePlannedStart;
+
+  const gapDescription =
+    gap > 0
+      ? "Percentage points ahead of the planned progress"
+      : gap < 0
+        ? "Percentage points behind the planned progress"
+        : "Exactly on the planned progress";
+
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
@@ -52,20 +67,20 @@ async function ProgressContent({ params }: ProgressPageProps) {
         statistics={[
           {
             label: "Verified Progress",
-            value: progress.projectPercent,
-            description: "Percent complete, weighted by planned effort",
+            value: formatPercent(progress.projectPercent),
+            description: "Complete, weighted by planned effort",
             tone: "success",
           },
           {
             label: "Planned by Today",
-            value: progress.plannedPercentToday,
-            description: "Percent the schedule expects by today",
+            value: formatPercent(progress.plannedPercentToday),
+            description: "What the CPM schedule expects by today",
           },
           {
             label: "Ahead / Behind",
-            value: gap,
-            description: gap >= 0 ? "Percentage points ahead of plan" : "Percentage points behind plan",
-            tone: gap >= 0 ? "success" : "danger",
+            value: formatPercentPoints(gap),
+            description: gapDescription,
+            tone: gap > 0 ? "success" : gap < 0 ? "danger" : "default",
           },
           {
             label: "Completed Tasks",
@@ -85,8 +100,16 @@ async function ProgressContent({ params }: ProgressPageProps) {
           <Card>
             <CardHeader
               title="Planned vs Verified (S-curve)"
-              description="Cumulative percent by week from the project start."
+              description="Cumulative percent by week from the project start (W0). Verified progress is placed on the date the supervisor verified it."
             />
+
+            {notStarted && (
+              <p className="mb-4 text-sm text-info">
+                The planned start date is {formatDate(project.startDate)}. Work verified
+                before that date is shown at W0.
+              </p>
+            )}
+
             <SCurveChart points={progress.sCurve} />
           </Card>
 
@@ -121,7 +144,7 @@ async function ProgressContent({ params }: ProgressPageProps) {
                     }`}
                   >
                     <p className="break-words text-sm font-semibold">{floor.floor}</p>
-                    <p className="text-2xl font-bold tabular-nums">{floor.percent}%</p>
+                    <p className="text-2xl font-bold tabular-nums">{formatPercent(floor.percent)}</p>
                     <p className="text-xs text-muted">{floor.taskCount} tasks</p>
                   </li>
                 ))}

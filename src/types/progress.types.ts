@@ -63,6 +63,7 @@ export type DailySiteReportItem = {
   id: string;
   projectId: string;
   projectName: string;
+  supervisorName?: string;
   reportDate: string;
   manpowerCount: number;
   materialNote: string | null;
@@ -72,6 +73,7 @@ export type DailySiteReportItem = {
 };
 
 export type ProjectProgressSummary = {
+  isBeforePlannedStart: boolean;
   projectPercent: number;
   plannedPercentToday: number;
   taskCounts: {
