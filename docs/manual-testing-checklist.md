@@ -107,3 +107,38 @@ npm run build
 
 - [ ] `npm test` passes (9 tests).
 - [ ] Every other command finishes without errors.
+
+---
+
+## Part I — Frontend screens on demo data (feature/frontend-completion)
+
+Every demo screen shows a blue **DEMO** banner. Nothing on these screens is saved; a page reload restores the sample data.
+
+### Notifications (E4)
+- [ ] Every role, including the administrator, sees **Notifications** under Workspace.
+- [ ] The bell shows an unread count and the latest 3 notifications for that role, with a **View all notifications** link.
+- [ ] Notifications page: Type and Status filters, result count, Reset Filters, Mark as read, Mark All as Read.
+- [ ] Worker, supervisor, PM, procurement, architect and client each see notifications meant for their role only.
+
+### Issue Reports (S5 supervisor, W4 worker)
+- [ ] Supervisor and worker see **Issue Reports** under Site Work; the administrator does not.
+- [ ] The Task list contains only the user's real tasks (supervised tasks or assigned tasks).
+- [ ] Supervisor can choose Delay (asks for days) and Equipment breakdown (asks for equipment); the worker cannot choose Delay.
+- [ ] Submitting with empty fields shows field errors; a valid issue appears at the top of the list with an "Open" status and a "Nothing was saved" message.
+- [ ] Opening /dashboard/site/issues as administrator shows the role notice.
+- [ ] Mobile (390 px): form fields stack, buttons are full width, issues show as cards.
+
+### BOQ and Estimated Cost (K1, B1–B7, K2)
+Open a project → **BOQ and Estimated Cost** (PM, supervisor, procurement and admin who are members).
+- [ ] BOQ: Status Draft, 14 items, Missing Rates = 1 (WP-01). Approve & Lock is disabled with a message naming WP-01.
+- [ ] PM: Edit WP-01, add a material line or labour rate, Save → Missing Rates becomes 0 and Approve & Lock is enabled.
+- [ ] Item editor: changing quantity, consumption, wastage or rate updates Calculated Cost immediately. RCC-02 shows Item total PKR 4,533,536.
+- [ ] Choosing a material fills its Rate Log rate. Wastage above 50%, zero consumption or a duplicate code shows an error.
+- [ ] Lump-sum: shares that do not add up to the amount show the difference as an error.
+- [ ] Approve & Lock opens a confirmation dialog; after confirming, editing buttons disappear and **Request Budget Change** appears.
+- [ ] Supervisor, procurement and admin see the BOQ read-only (no Add, Edit or Lock).
+- [ ] Estimated Cost: cost per sq ft uses the project's real covered area; phase table and material quantities add up to the total.
+- [ ] Versions: v3 pending, v2 locked, v1 superseded; v1 → v2 changes table.
+- [ ] Budget Changes: supervisor and PM can submit a request; only the PM sees Approve and Reject with the impact preview; rejecting without a note shows an error.
+- [ ] A user who is not a member of the project gets Access Denied on every cost URL.
+- [ ] `npm test` passes (16 tests, including 7 BOQ calculation tests).
