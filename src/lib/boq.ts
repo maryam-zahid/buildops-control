@@ -23,6 +23,8 @@ export type BoqItemInput = {
   lumpSumMaterial: number;
   lumpSumLabour: number;
   lumpSumOther: number;
+  // Sum of approved budget changes on this item after the first baseline.
+  budgetAdjustment?: number;
 };
 
 export type BoqItemCost = {
@@ -30,6 +32,7 @@ export type BoqItemCost = {
   materialCost: number;
   labourCost: number;
   otherCost: number;
+  adjustment: number;
   total: number;
 };
 
@@ -52,6 +55,8 @@ export function calculateMaterialPerUnit(lines: readonly RateLineInput[]) {
 }
 
 export function calculateItemCost(item: BoqItemInput): BoqItemCost {
+  const adjustment = roundAmount(item.budgetAdjustment ?? 0);
+
   if (item.isLumpSum) {
     const total = item.lumpSumMaterial + item.lumpSumLabour + item.lumpSumOther;
 
@@ -60,7 +65,8 @@ export function calculateItemCost(item: BoqItemInput): BoqItemCost {
       materialCost: roundAmount(item.lumpSumMaterial),
       labourCost: roundAmount(item.lumpSumLabour),
       otherCost: roundAmount(item.lumpSumOther),
-      total: roundAmount(total),
+      adjustment,
+      total: roundAmount(total) + adjustment,
     };
   }
 
@@ -74,7 +80,8 @@ export function calculateItemCost(item: BoqItemInput): BoqItemCost {
     materialCost,
     labourCost,
     otherCost,
-    total: materialCost + labourCost + otherCost,
+    adjustment,
+    total: materialCost + labourCost + otherCost + adjustment,
   };
 }
 
@@ -105,6 +112,7 @@ export type CostTotals = {
   material: number;
   labour: number;
   other: number;
+  adjustment: number;
   total: number;
 };
 
@@ -114,9 +122,10 @@ export function sumCosts(costs: readonly BoqItemCost[]): CostTotals {
       material: totals.material + cost.materialCost,
       labour: totals.labour + cost.labourCost,
       other: totals.other + cost.otherCost,
+      adjustment: totals.adjustment + cost.adjustment,
       total: totals.total + cost.total,
     }),
-    { material: 0, labour: 0, other: 0, total: 0 }
+    { material: 0, labour: 0, other: 0, adjustment: 0, total: 0 }
   );
 }
 

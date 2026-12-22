@@ -41,6 +41,8 @@ export type BoqItem = {
   lumpSumMaterial: number;
   lumpSumLabour: number;
   lumpSumOther: number;
+  // Approved budget changes on this item after the first baseline (PKR).
+  budgetAdjustment?: number;
 };
 
 export type BoqVersionItem = {
@@ -51,6 +53,8 @@ export type BoqVersionItem = {
   reason: string;
   approvedByName: string | null;
   date: string;
+  // Item totals that changed from the previous version.
+  changes: BoqVersionChange[];
 };
 
 export type BoqVersionChange = {
@@ -58,6 +62,15 @@ export type BoqVersionChange = {
   previousTotal: number;
   newTotal: number;
   budgetChangeCode: string;
+};
+
+/* Demo state of one project's CostTrace screens (shared across pages). */
+export type CostDemoState = {
+  stage: "DRAFT" | "LOCKED";
+  version: number;
+  items: BoqItem[];
+  versions: BoqVersionItem[];
+  budgetChanges: BudgetChangeItem[];
 };
 
 export type BudgetChangeStatus = "PENDING" | "APPROVED" | "REJECTED";

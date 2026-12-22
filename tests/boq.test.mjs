@@ -83,3 +83,11 @@ test("rate and quantity variance", () => {
   assert.equal(rateVariance(95, 92, 4100), -12300);
   assert.equal(quantityVariance(9800, 9900, 275), 27500);
 });
+
+test("approved budget changes are added to the item total", () => {
+  const cost = calculateItemCost({ ...rcc02, budgetAdjustment: 312000 });
+
+  assert.equal(cost.adjustment, 312000);
+  assert.equal(cost.total, 4845536);
+  assert.equal(sumCosts([cost]).adjustment, 312000);
+});
