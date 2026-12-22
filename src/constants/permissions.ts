@@ -40,6 +40,33 @@ export const Permission = {
 
   // Read-only monitoring of a project's site records
   SITE_REPORT_VIEW: "SITE_REPORT_VIEW",
+
+  // Site issue and delay reports (frontend on demo data until SiteIssue exists)
+  SITE_ISSUE_REPORT: "SITE_ISSUE_REPORT",
+
+  // Module 10: notifications (frontend on demo data)
+  NOTIFICATION_VIEW: "NOTIFICATION_VIEW",
+
+  // Module 5: CostTrace BOQ, estimated cost and budget changes (frontend on demo data)
+  COST_VIEW: "COST_VIEW",
+
+  // Module 4: procurement stock and material requests (frontend on demo data)
+  PROCUREMENT_VIEW: "PROCUREMENT_VIEW",
+
+  // Module 7: drawings and approvals (frontend on demo data)
+  DRAWING_VIEW: "DRAWING_VIEW",
+
+  // Module 6: inspections, defects and RFIs (frontend on demo data)
+  QUALITY_VIEW: "QUALITY_VIEW",
+
+  // Module 8: task readiness board (frontend on demo data)
+  READINESS_VIEW: "READINESS_VIEW",
+
+  // Module 9: delay reports and delay chain (frontend on demo data)
+  DELAY_VIEW: "DELAY_VIEW",
+
+  // Project Manager approvals inbox (frontend on demo data)
+  APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
 
 export type Permission =
@@ -71,6 +98,14 @@ export const rolePermissions: Readonly<
     Permission.TASK_ASSIGN,
     Permission.PROGRESS_VIEW,
     Permission.SITE_REPORT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.COST_VIEW,
+    Permission.PROCUREMENT_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
+    Permission.READINESS_VIEW,
+    Permission.DELAY_VIEW,
+    Permission.APPROVAL_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -82,28 +117,44 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VIEW,
     Permission.DAILY_REPORT_MANAGE,
     Permission.SITE_REPORT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.SITE_ISSUE_REPORT,
+    Permission.COST_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
+    Permission.READINESS_VIEW,
   ],
 
   [Role.WORKER]: [
     Permission.DASHBOARD_VIEW,
     Permission.TASK_VIEW,
     Permission.PROGRESS_SUBMIT,
+    Permission.NOTIFICATION_VIEW,
+    Permission.SITE_ISSUE_REPORT,
   ],
 
   [Role.PROCUREMENT_OFFICER]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.COST_VIEW,
+    Permission.PROCUREMENT_VIEW,
   ],
 
   [Role.ARCHITECT]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
   ],
 
   [Role.CLIENT]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
     Permission.PROGRESS_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.DRAWING_VIEW,
   ],
 };
 

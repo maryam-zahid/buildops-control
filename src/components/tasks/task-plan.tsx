@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import Button, { LinkButton } from "@/components/ui/button";
 import Card from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
+import LiveTaskReadiness from "@/components/readiness/live-task-readiness";
 import ProgressBar from "@/components/ui/progress-bar";
 import StatusText from "@/components/ui/status-text";
 
@@ -192,6 +193,12 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                           <StatusText label={taskPriorityLabels[task.priority]} colorClass={taskPriorityColors[task.priority]} />
                         </dd>
                       </div>
+                      <div className="col-span-2">
+                        <dt className="app-description">Readiness</dt>
+                        <dd>
+                          <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                        </dd>
+                      </div>
                     </dl>
 
                     <ProgressBar value={task.progressPercent} label="Verified progress" />
@@ -217,6 +224,7 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                         <th scope="col" className="p-3">CPM</th>
                         <th scope="col" className="p-3">Supervisor</th>
                         <th scope="col" className="p-3">Progress</th>
+                        <th scope="col" className="p-3">Readiness</th>
                         <th scope="col" className="p-3">Status</th>
                         <th scope="col" className="p-3">Actions</th>
                       </tr>
@@ -240,6 +248,9 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                           <td className="p-3"><CriticalMark task={task} /></td>
                           <td className="p-3">{task.supervisorName ?? "Not assigned"}</td>
                           <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
+                          <td className="p-3">
+                            <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                          </td>
                           <td className="p-3">
                             <StatusText label={taskStatusLabels[task.status]} colorClass={taskStatusColors[task.status]} />
                           </td>

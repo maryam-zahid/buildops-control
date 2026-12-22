@@ -100,6 +100,15 @@ const permissionLabels: Record<
 
   DAILY_REPORT_MANAGE: "Manage Daily Site Reports",
   SITE_REPORT_VIEW: "View Project Site Reports",
+  SITE_ISSUE_REPORT: "Report Site Issues",
+  NOTIFICATION_VIEW: "View Notifications",
+  COST_VIEW: "View BOQ and Cost Screens",
+  PROCUREMENT_VIEW: "View Procurement, Equipment and Supplier Invoices",
+  DRAWING_VIEW: "View Drawings and Approvals",
+  QUALITY_VIEW: "View Inspections, Defects and RFIs",
+  READINESS_VIEW: "View Task Readiness",
+  DELAY_VIEW: "View Delay Reports",
+  APPROVAL_VIEW: "View Approvals Inbox",
 };
 
 /* ========================================

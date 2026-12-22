@@ -5,6 +5,9 @@ import ProgressBar from "@/components/ui/progress-bar";
 import { getClientSummary } from "@/services/dashboard.service";
 
 import RoleWorkspace from "./role-workspace";
+import { ClientDemoPanel } from "./demo-panels";
+
+import { todayInPakistan } from "@/lib/dates";
 
 import type {
   DashboardProps,
@@ -29,22 +32,16 @@ const features: DashboardFeature[] = [
   {
     title: "Drawing Approvals",
     description:
-      "Review submitted drawings and provide approval decisions.",
+      "Review submitted drawings and provide approval decisions (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
-    title: "Drawing History",
+    title: "Project Invoices and Payments",
     description:
-      "Review authorized drawing versions and approval history.",
-  },
-  {
-    title: "Project Invoices",
-    description:
-      "Review invoices issued for your authorized construction projects.",
-  },
-  {
-    title: "Payment History",
-    description:
-      "Review recorded client payments and outstanding balances.",
+      "Review invoices issued for your projects and recorded payments (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
 ];
 
@@ -82,6 +79,8 @@ export default async function ClientDashboard({
           ))
         )}
       </Card>
+
+      {projects.length > 0 && <ClientDemoPanel projects={projects.map((project) => ({ id: project.id, name: project.name }))} today={todayInPakistan()} />}
     </RoleWorkspace>
   );
 }

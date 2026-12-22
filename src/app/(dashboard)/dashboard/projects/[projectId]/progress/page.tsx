@@ -14,6 +14,10 @@ import LoadingCard from "@/components/ui/loading-card";
 import ProgressBar from "@/components/ui/progress-bar";
 import StatGrid from "@/components/ui/stat-grid";
 import SCurveChart from "@/components/progress/s-curve-chart";
+import ProgressDrilldown from "@/components/progress/progress-drilldown";
+import ConfirmedDelays from "@/components/progress/confirmed-delays";
+import { getEffectivePermissions } from "@/lib/permission-resolver";
+import { getProjectPlan } from "@/services/tasks.service";
 
 import {
   formatDate,
@@ -28,14 +32,18 @@ type ProgressPageProps = {
 async function ProgressContent({ params }: ProgressPageProps) {
   const { projectId } = await params;
 
-  await requirePageProjectAccess(projectId, [
+  const user = await requirePageProjectAccess(projectId, [
     Permission.PROJECT_VIEW,
     Permission.PROGRESS_VIEW,
   ]);
 
-  const [project, progress] = await Promise.all([
+  const permissions = await getEffectivePermissions(user.role);
+  const canViewTasks = permissions.includes(Permission.TASK_VIEW);
+
+  const [project, progress, plan] = await Promise.all([
     getProjectById(projectId),
     getProjectProgress(projectId),
+    canViewTasks ? getProjectPlan(projectId) : null,
   ]);
 
   if (!project) {
@@ -151,8 +159,18 @@ async function ProgressContent({ params }: ProgressPageProps) {
               </ul>
             </Card>
           </div>
+
+          {plan && (
+            <ProgressDrilldown
+              projectId={projectId}
+              phases={plan}
+              phasePercents={Object.fromEntries(progress.phases.map((phase) => [phase.id, phase.percent]))}
+            />
+          )}
         </>
       )}
+
+      <ConfirmedDelays projectId={projectId} />
     </div>
   );
 }

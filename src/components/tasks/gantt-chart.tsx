@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 
 import { formatDate, formatPercent } from "@/constants/project";
@@ -8,7 +11,8 @@ import type { PhaseWithTasks } from "@/types/task.types";
    GANTT CHART (no chart library)
    Bars use the CPM early start / early finish (days from project start).
    Critical tasks use the danger colour; the amber fill inside each bar is
-   supervisor-verified progress only.
+   supervisor-verified progress only. Week / month zoom changes only
+   the scale (frontend only).
 ======================================== */
 
 type GanttChartProps = {
@@ -17,7 +21,7 @@ type GanttChartProps = {
   phases: PhaseWithTasks[];
 };
 
-const DAY_WIDTH = 14;
+const DAY_WIDTHS = { WEEK: 14, MONTH: 4 } as const;
 const LABEL_WIDTH = 240;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -26,6 +30,8 @@ export default function GanttChart({
   projectStart,
   phases,
 }: GanttChartProps) {
+  const [zoom, setZoom] = useState<keyof typeof DAY_WIDTHS>("WEEK");
+  const DAY_WIDTH = DAY_WIDTHS[zoom];
   const tasks = phases.flatMap((phase) => phase.tasks);
 
   const totalDays = Math.max(
@@ -37,12 +43,53 @@ export default function GanttChart({
   const trackWidth = weeks * 7 * DAY_WIDTH;
 
   const start = new Date(projectStart).getTime();
-  const now = new Date();
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const [today] = useState(() => {
+    const now = new Date();
+    return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  });
   const todayOffset = Math.round((today - start) / DAY);
   const showToday = todayOffset >= 0 && todayOffset <= weeks * 7;
 
+  // Scale cells: one per week, or one per calendar month.
+  const cells: { label: string; title: string; days: number }[] = [];
+
+  if (zoom === "WEEK") {
+    for (let index = 0; index < weeks; index += 1) {
+      cells.push({ label: `W${index + 1}`, title: formatDate(new Date(start + index * 7 * DAY).toISOString()), days: 7 });
+    }
+  } else {
+    let offset = 0;
+
+    while (offset < weeks * 7) {
+      const date = new Date(start + offset * DAY);
+      const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+      const days = Math.min(weeks * 7 - offset, Math.round((nextMonth - (start + offset * DAY)) / DAY));
+      cells.push({
+        label: new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date),
+        title: formatDate(date.toISOString()),
+        days: Math.max(1, days),
+      });
+      offset += Math.max(1, days);
+    }
+  }
+
+  const boundaries = cells.reduce<number[]>((list, cell) => [...list, (list.at(-1) ?? 0) + cell.days], []);
+
   return (
+    <div className="space-y-3">
+    <div role="group" aria-label="Gantt zoom" className="flex justify-end gap-2">
+      {(["WEEK", "MONTH"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={zoom === value}
+          onClick={() => setZoom(value)}
+          className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${zoom === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface hover:bg-surface-hover"}`}
+        >
+          {value === "WEEK" ? "Week" : "Month"}
+        </button>
+      ))}
+    </div>
     <div className="overflow-x-auto rounded-xl border border-border bg-surface">
       <div style={{ width: LABEL_WIDTH + trackWidth }} className="relative text-sm">
         {/* Week scale */}
@@ -56,14 +103,14 @@ export default function GanttChart({
           </div>
 
           <div className="flex" style={{ width: trackWidth }}>
-            {Array.from({ length: weeks }, (_, index) => (
+            {cells.map((cell, index) => (
               <div
                 key={index}
-                style={{ width: 7 * DAY_WIDTH }}
-                className="shrink-0 border-r border-border px-2 py-2 text-xs text-muted"
-                title={formatDate(new Date(start + index * 7 * DAY).toISOString())}
+                style={{ width: cell.days * DAY_WIDTH }}
+                className="shrink-0 overflow-hidden whitespace-nowrap border-r border-border px-2 py-2 text-xs text-muted"
+                title={cell.title}
               >
-                W{index + 1}
+                {cell.label}
               </div>
             ))}
           </div>
@@ -104,13 +151,13 @@ export default function GanttChart({
                   </div>
 
                   <div className="relative" style={{ width: trackWidth, height: 52 }}>
-                    {/* week grid */}
-                    {Array.from({ length: weeks }, (_, index) => (
+                    {/* scale grid */}
+                    {boundaries.map((boundary) => (
                       <div
-                        key={index}
+                        key={boundary}
                         aria-hidden="true"
                         className="absolute top-0 h-full border-r border-border/60"
-                        style={{ left: (index + 1) * 7 * DAY_WIDTH - 1 }}
+                        style={{ left: boundary * DAY_WIDTH - 1 }}
                       />
                     ))}
 
@@ -144,6 +191,7 @@ export default function GanttChart({
           />
         )}
       </div>
+    </div>
     </div>
   );
 }

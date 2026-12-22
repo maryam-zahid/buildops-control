@@ -1,4 +1,8 @@
 import RoleWorkspace from "./role-workspace";
+import { ArchitectDemoPanel } from "./demo-panels";
+
+import { loadProcurementProjects } from "@/lib/procurement-projects";
+import { todayInPakistan } from "@/lib/dates";
 
 import type {
   DashboardProps,
@@ -9,12 +13,16 @@ const features: DashboardFeature[] = [
   {
     title: "Project Requirements",
     description:
-      "Review specifications and requirements for authorized projects.",
+      "Review specifications and requirements for authorized projects (read-only).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
     title: "Drawing Management",
     description:
-      "Upload externally prepared architectural and technical drawings.",
+      "Upload externally prepared architectural and technical drawings (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
     title: "Drawing Revisions",
@@ -38,9 +46,11 @@ const features: DashboardFeature[] = [
   },
 ];
 
-export default function ArchitectDashboard({
+export default async function ArchitectDashboard({
   user,
 }: DashboardProps) {
+  const { projects } = await loadProcurementProjects(undefined);
+
   return (
     <RoleWorkspace
       user={user}
@@ -48,6 +58,8 @@ export default function ArchitectDashboard({
       description="Manage construction drawings and technical revisions."
       welcomeDescription="Review project requirements, submit drawing versions and respond to technical feedback."
       features={features}
-    />
+    >
+      <ArchitectDemoPanel projects={projects} today={todayInPakistan()} />
+    </RoleWorkspace>
   );
 }

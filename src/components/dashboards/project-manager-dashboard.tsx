@@ -5,6 +5,11 @@ import Card, { CardHeader } from "@/components/ui/card";
 import { formatDate, formatPercent } from "@/constants/project";
 
 import { getProjectManagerSummary } from "@/services/dashboard.service";
+import { getProjectProgress } from "@/services/progress.service";
+import { loadProcurementProjects } from "@/lib/procurement-projects";
+import { todayInPakistan } from "@/lib/dates";
+import SCurveChart from "@/components/progress/s-curve-chart";
+import { PmDemoPanel } from "./demo-panels";
 
 import RoleWorkspace from "./role-workspace";
 
@@ -46,28 +51,41 @@ const features: DashboardFeature[] = [
     title: "Approvals",
     description:
       "Review material requests, budget changes, drawings and matched invoices.",
+    href: "/dashboard/approvals",
+    actionLabel: "Open Approvals",
   },
   {
     title: "Cost Management",
     description:
-      "Monitor project budgets, expenses and financial performance.",
+      "BOQ, labour and other costs, client invoices and cost reports (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
     title: "Readiness and Delays",
     description:
-      "Review task readiness conditions and recorded delay causes.",
+      "Review task readiness conditions and recorded delay causes (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
-    title: "Project Reports",
+    title: "Procurement Overview",
     description:
-      "Review project schedules, progress, costs and performance reports.",
+      "Stock, purchase orders, rates and equipment (read-only).",
+    href: "/dashboard/procurement/stock",
+    actionLabel: "Open Stock",
   },
 ];
 
 export default async function ProjectManagerDashboard({
   user,
 }: DashboardProps) {
-  const summary = await getProjectManagerSummary();
+  const [summary, { projects }] = await Promise.all([
+    getProjectManagerSummary(),
+    loadProcurementProjects(undefined),
+  ]);
+  const firstProject = projects[0] ?? null;
+  const progress = firstProject ? await getProjectProgress(firstProject.id) : null;
 
   return (
     <RoleWorkspace
@@ -110,6 +128,18 @@ export default async function ProjectManagerDashboard({
           </ul>
         )}
       </Card>
+
+      {firstProject && progress && (
+        <Card>
+          <CardHeader
+            title="Planned vs Verified Progress"
+            description={`${firstProject.name} · live S-curve from verified progress reports`}
+          />
+          <SCurveChart points={progress.sCurve} />
+        </Card>
+      )}
+
+      {projects.length > 0 && <PmDemoPanel projects={projects} today={todayInPakistan()} />}
     </RoleWorkspace>
   );
 }

@@ -28,6 +28,17 @@ const workspaceNavigation: NavigationGroup = {
       exact: true,
       permission: Permission.DASHBOARD_VIEW,
     },
+
+    {
+      label: "Notifications",
+      href: "/dashboard/notifications",
+      permission: Permission.NOTIFICATION_VIEW,
+    },
+    {
+      label: "Approvals",
+      href: "/dashboard/approvals",
+      permission: Permission.APPROVAL_VIEW,
+    },
   ],
 };
 
@@ -89,6 +100,73 @@ const projectNavigation: NavigationGroup = {
 };
 
 /* ========================================
+   PROCUREMENT NAVIGATION (demo data)
+======================================== */
+
+const procurementNavigation: NavigationGroup = {
+  title: "Procurement",
+
+  items: [
+    {
+      label: "Stock",
+      href: "/dashboard/procurement/stock",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+
+    {
+      label: "Material Requests",
+      href: "/dashboard/procurement/material-requests",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Purchase Orders",
+      href: "/dashboard/procurement/purchase-orders",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Goods Receipts",
+      href: "/dashboard/procurement/goods-receipts",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Suppliers",
+      href: "/dashboard/procurement/suppliers",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Rate Log",
+      href: "/dashboard/procurement/rates",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Equipment",
+      href: "/dashboard/procurement/equipment",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+  ],
+};
+
+/* ========================================
+   FINANCE NAVIGATION (demo data)
+======================================== */
+
+const financeNavigation: NavigationGroup = {
+  title: "Finance",
+  items: [
+    {
+      label: "Supplier Invoices",
+      href: "/dashboard/finance/supplier-invoices",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
+      label: "Payments",
+      href: "/dashboard/finance/payments",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+  ],
+};
+
+/* ========================================
    SITE WORK NAVIGATION
 ======================================== */
 
@@ -125,6 +203,12 @@ const siteNavigation: NavigationGroup = {
       href: "/dashboard/site/daily-reports",
       permission: Permission.DAILY_REPORT_MANAGE,
     },
+
+    {
+      label: "Issue Reports",
+      href: "/dashboard/site/issues",
+      permission: Permission.SITE_ISSUE_REPORT,
+    },
   ],
 };
 
@@ -135,6 +219,8 @@ const siteNavigation: NavigationGroup = {
 const navigationGroups: NavigationGroup[] = [
   workspaceNavigation,
   projectNavigation,
+  procurementNavigation,
+  financeNavigation,
   siteNavigation,
   administrationNavigation,
 ];
@@ -152,6 +238,7 @@ const operationalPermissions: readonly Permission[] = [
   Permission.PROGRESS_SUBMIT,
   Permission.PROGRESS_VERIFY,
   Permission.DAILY_REPORT_MANAGE,
+  Permission.SITE_ISSUE_REPORT,
 ];
 
 export function getNavigationPermissions(
