@@ -128,17 +128,38 @@ Every demo screen shows a blue **DEMO** banner. Nothing on these screens is save
 - [ ] Opening /dashboard/site/issues as administrator shows the role notice.
 - [ ] Mobile (390 px): form fields stack, buttons are full width, issues show as cards.
 
-### BOQ and Estimated Cost (K1, B1–B7, K2)
+### BOQ and Estimated Cost (K1, B1–B7, K2) — shared demo state
 Open a project → **BOQ and Estimated Cost** (PM, supervisor, procurement and admin who are members).
-- [ ] BOQ: Status Draft, 14 items, Missing Rates = 1 (WP-01). Approve & Lock is disabled with a message naming WP-01.
-- [ ] PM: Edit WP-01, add a material line or labour rate, Save → Missing Rates becomes 0 and Approve & Lock is enabled.
-- [ ] Item editor: changing quantity, consumption, wastage or rate updates Calculated Cost immediately. RCC-02 shows Item total PKR 4,533,536.
-- [ ] Choosing a material fills its Rate Log rate. Wastage above 50%, zero consumption or a duplicate code shows an error.
-- [ ] Lump-sum: shares that do not add up to the amount show the difference as an error.
-- [ ] Approve & Lock opens a confirmation dialog; after confirming, editing buttons disappear and **Request Budget Change** appears.
-- [ ] Supervisor, procurement and admin see the BOQ read-only (no Add, Edit or Lock).
-- [ ] Estimated Cost: cost per sq ft uses the project's real covered area; phase table and material quantities add up to the total.
-- [ ] Versions: v3 pending, v2 locked, v1 superseded; v1 → v2 changes table.
-- [ ] Budget Changes: supervisor and PM can submit a request; only the PM sees Approve and Reject with the impact preview; rejecting without a note shows an error.
-- [ ] A user who is not a member of the project gets Access Denied on every cost URL.
-- [ ] `npm test` passes (16 tests, including 7 BOQ calculation tests).
+The four cost screens share one demo state per project until the page is reloaded.
+- [ ] BOQ opens at **version 2, Locked**. Its total equals the Estimated Cost total, the v2 total on Versions and the BOQ total in the Budget Changes impact preview.
+- [ ] Versions: v2 locked, v1 superseded; "What changed v1 → v2" lists BW-01 and FN-05, and their differences add up to the v1 → v2 change.
+- [ ] Budget Changes: BCR-002 + BCR-003 amounts equal the v1 → v2 change. BCR-004 (+312,000 on RCC-02) is pending.
+- [ ] PM approves BCR-004 → BOQ shows version 3, RCC-02 total shows "incl. +312,000 approved change", Estimated Cost total rises by 312,000, and Versions shows v3 locked with v2 superseded.
+- [ ] Rejecting a request without a note shows an error; rejecting with a note keeps the baseline unchanged.
+- [ ] Supervisor or PM submits a new request → it gets the next code (BCR-005) and appears for the PM.
+- [ ] PM → **Show Draft Stage**: BOQ becomes version 1 draft with Missing Rates = 1 (WP-01); Approve & Lock is disabled; Budget Changes says the BOQ is not approved yet; Versions shows no approved version.
+- [ ] Edit WP-01 (add bitumen or a labour rate), Save → Approve & Lock → version 1 locked appears on Versions.
+- [ ] **Restore Locked Baseline** returns to version 2.
+- [ ] Item editor: RCC-02 Item total PKR 4,533,536; changing quantity, consumption, wastage or rate recalculates immediately; materials offered are the shared catalogue (cement, sand, crush, steel 12/16 mm, bricks, bitumen).
+- [ ] Supervisor, procurement and admin see the BOQ read-only.
+- [ ] A user who is not a project member gets Access Denied on every cost URL.
+
+### Procurement (R1–R3) — shared demo state per project
+Sign in as the Procurement / Store Officer (member of at least one project).
+- [ ] Sidebar shows **Procurement → Stock, Material Requests**. PM sees both read-only; worker, supervisor, architect and client do not see them.
+- [ ] **Dashboard (R1):** 4 shortages (OPC Cement short 280, Steel 12 mm 1,450, Bricks 3,000, Crush 750), 2 approved requests without PO, 4 issued POs with PO-0014 and PO-0016 late in red, 1 invoice mismatch, rate alerts (Steel 12 mm +2.6%, Bricks +6.7% …).
+- [ ] **Stock (R2):** OPC Cement available 140, Steel 12 mm 2,150, Bricks 9,000, Sand 610, Crush 450, Bitumen 135. Filters: search, category, "Below 7-day need", Reset.
+- [ ] Issue 180 bags of cement → error "cannot be more than the available stock (140)". Issue without a task → error.
+- [ ] Issue 40 bags to a task → success message; available becomes 100 on Stock, on the dashboard shortage (short 320) and in the New Request form.
+- [ ] Wastage without a reason → error. Return adds stock back.
+- [ ] Opening Stock: only Bitumen has no opening entry, so only Bitumen shows an input; others show "Recorded: …".
+- [ ] Ledger: shows every movement newest first with + / − quantities; Back to Stock returns to the list.
+- [ ] PM opening Stock sees no Opening Stock, Record Movement or Issue buttons.
+- [ ] **Material Requests (R3):** 6 requests (2 pending, 2 approved, 1 ordered, 1 rejected) with status and search filters.
+- [ ] New Request: empty date, past date, empty material, zero quantity and the same material twice each show an error; each line shows available stock and the 7-day need.
+- [ ] Submitting a valid request opens its detail as MR-0035 "Pending approval" with a demo message; it also appears in the list and the stats.
+- [ ] Approved request detail: steps show Approved; "Create Purchase Order" is disabled with a note that R4 comes next.
+- [ ] Rejected MR-0029 shows the PM's reason and **Copy to New Request** pre-fills the form.
+- [ ] Switching the project picker shows that project's own demo data; changes in one project do not appear in another.
+- [ ] Mobile (390 px): stock and requests show as cards, dialogs fit the screen, buttons are full width.
+- [ ] `npm test` passes (31 tests: BOQ, stock ledger, material request rules and demo data consistency).
