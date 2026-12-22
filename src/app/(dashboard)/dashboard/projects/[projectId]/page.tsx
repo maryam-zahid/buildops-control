@@ -159,6 +159,15 @@ async function ProjectContent({ params }: ProjectPageProps) {
             />
           )}
 
+          {can(Permission.COST_VIEW) && (
+            <DashboardFeatureCard
+              title="BOQ and Estimated Cost"
+              description="Bill of quantities with rate analysis, estimated cost, versions and budget changes. Demo data until CostTrace is built."
+              href={`${base}/boq`}
+              actionLabel="Open BOQ"
+            />
+          )}
+
           {can(Permission.SITE_REPORT_VIEW) && (
             <DashboardFeatureCard
               title="Site Reports"
