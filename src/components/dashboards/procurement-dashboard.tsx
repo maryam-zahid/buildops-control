@@ -1,6 +1,7 @@
 import RoleWorkspace from "./role-workspace";
 
 import { loadProcurementProjects } from "@/lib/procurement-projects";
+import { todayInPakistan } from "@/lib/dates";
 import ProcurementOverview from "@/components/procurement/procurement-overview";
 
 import type {
@@ -23,23 +24,45 @@ const features: DashboardFeature[] = [
   },
   {
     title: "Purchase Orders",
-    description: "Prepare purchase orders following management approval.",
+    description: "Prepare purchase orders from approved material requests.",
+    href: "/dashboard/procurement/purchase-orders",
+    actionLabel: "Open Purchase Orders",
   },
   {
     title: "Goods Receipts",
     description: "Record materials received against purchase orders.",
+    href: "/dashboard/procurement/goods-receipts",
+    actionLabel: "Open Goods Receipts",
+  },
+  {
+    title: "Suppliers",
+    description: "Supplier register with purchase and rate history.",
+    href: "/dashboard/procurement/suppliers",
+    actionLabel: "Open Suppliers",
   },
   {
     title: "Material Rate Log",
     description: "Maintain market rates for cement, steel, bricks, sand and other materials.",
+    href: "/dashboard/procurement/rates",
+    actionLabel: "Open Rate Log",
+  },
+  {
+    title: "Equipment Register",
+    description: "Allocate, release and repair site equipment.",
+    href: "/dashboard/procurement/equipment",
+    actionLabel: "Open Equipment",
   },
   {
     title: "Supplier Invoices",
     description: "Match supplier invoices with purchase orders and goods receipts.",
+    href: "/dashboard/finance/supplier-invoices",
+    actionLabel: "Open Invoices",
   },
   {
     title: "Outgoing Payments",
-    description: "Record supplier payments following required approval.",
+    description: "Record supplier payments made outside the system (no bank transfer).",
+    href: "/dashboard/finance/payments",
+    actionLabel: "Open Payments",
   },
 ];
 
@@ -47,7 +70,7 @@ export default async function ProcurementDashboard({
   user,
 }: DashboardProps) {
   const { projects } = await loadProcurementProjects(undefined);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  const today = todayInPakistan();
 
   return (
     <RoleWorkspace

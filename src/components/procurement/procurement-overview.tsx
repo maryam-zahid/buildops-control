@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import { LinkButton } from "@/components/ui/button";
 import Card, { CardHeader } from "@/components/ui/card";
@@ -9,11 +10,19 @@ import StatusText from "@/components/ui/status-text";
 import DemoDataNotice from "@/components/demo/demo-data-notice";
 import { useProcurementDemo } from "@/components/demo/demo-project-data-provider";
 
-import { rateChangePercent } from "@/lib/stock";
 import { formatNumber } from "@/constants/format";
 import { formatDate } from "@/constants/project";
-import { demoMaterials, getDemoMaterial } from "@/demo/materials";
-import { demoInvoiceMismatches, demoIssuedPurchaseOrders, stockRows } from "@/demo/procurement";
+import { getDemoMaterial } from "@/demo/materials";
+import {
+  getSupplier,
+  invoiceSummaries,
+  matchResultLabels,
+  openPurchaseOrders,
+  purchaseOrderStatusColors,
+  purchaseOrderStatusLabels,
+  rateAlerts as rateAlertRows,
+  stockRows,
+} from "@/demo/procurement";
 
 import type { ProjectOption } from "@/lib/procurement-projects";
 
@@ -40,9 +49,12 @@ export default function ProcurementOverview({
   const rows = stockRows(state);
   const shortages = rows.filter((row) => row.shortBy > 0);
   const approvedWithoutPo = state.requests.filter((request) => request.status === "APPROVED" && !request.poCode);
-  const late = demoIssuedPurchaseOrders.filter((order) => daysLate(order.expectedOn, today) > 0);
-  const rateAlerts = demoMaterials
-    .map((material) => ({ material, change: rateChangePercent(material.previousRate, material.rate) }))
+  const issuedOrders = openPurchaseOrders(state);
+  const late = issuedOrders.filter((order) => daysLate(order.expectedOn, today) > 0);
+  const mismatches = invoiceSummaries(state).filter(
+    (summary) => summary.invoice.status === "RECORDED" && summary.match.overall !== "MATCHED"
+  );
+  const rateAlerts = rateAlertRows(state)
     .filter((alert) => alert.change !== 0)
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
     .slice(0, 4);
@@ -78,8 +90,8 @@ export default function ProcurementOverview({
         statistics={[
           { label: "Material Shortages", value: shortages.length, description: "Below the next 7 days' need", tone: shortages.length > 0 ? "danger" : "success" },
           { label: "Approved MRs without PO", value: approvedWithoutPo.length, description: "Ready for a purchase order", tone: "warning" },
-          { label: "Issued POs", value: demoIssuedPurchaseOrders.length, description: `${late.length} past the expected date` },
-          { label: "Invoice Mismatches", value: demoInvoiceMismatches.length, description: "Held from approval", tone: "danger" },
+          { label: "Issued POs", value: issuedOrders.length, description: `${late.length} past the expected date` },
+          { label: "Invoice Mismatches", value: mismatches.length, description: "Held from approval", tone: "danger" },
         ]}
       />
 
@@ -155,24 +167,32 @@ export default function ProcurementOverview({
         </Card>
 
         <Card className="space-y-4">
-          <CardHeader title="Issued Purchase Orders" description="The Purchase Orders screen is added in the next group." />
+          <CardHeader
+            title="Issued Purchase Orders"
+            actions={
+              <LinkButton href={`/dashboard/procurement/purchase-orders${query}`} variant="secondary" size="small">
+                All POs
+              </LinkButton>
+            }
+          />
+          {issuedOrders.length === 0 && <p className="text-sm text-muted">No orders are waiting for delivery.</p>}
           <ul className="divide-y divide-border text-sm">
-            {demoIssuedPurchaseOrders.map((order) => {
+            {issuedOrders.map((order) => {
               const lateBy = daysLate(order.expectedOn, today);
 
               return (
                 <li key={order.code} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                   <span>
-                    <span className="font-semibold">{order.code}</span> · {order.supplier}
+                    <Link href={`/dashboard/procurement/purchase-orders/${order.code}${query}`} className="font-semibold underline-offset-2 hover:underline">
+                      {order.code}
+                    </Link>{" "}
+                    · {getSupplier(state, order.supplierId)?.name}
                     <span className={`block ${lateBy > 0 ? "font-semibold text-danger" : "text-muted"}`}>
                       Expected {formatDate(order.expectedOn)}
                       {lateBy > 0 && ` · ${lateBy} day${lateBy === 1 ? "" : "s"} late`}
                     </span>
                   </span>
-                  <StatusText
-                    label={order.status === "ISSUED" ? "Issued" : "Partially received"}
-                    colorClass={order.status === "ISSUED" ? "text-info" : "text-warning"}
-                  />
+                  <StatusText label={purchaseOrderStatusLabels[order.status]} colorClass={purchaseOrderStatusColors[order.status]} />
                 </li>
               );
             })}
@@ -180,14 +200,18 @@ export default function ProcurementOverview({
         </Card>
 
         <Card className="space-y-4">
-          <CardHeader title="Invoice Mismatches" />
+          <CardHeader title="Invoice Mismatches" description="Held from approval until the supplier corrects the invoice." />
+          {mismatches.length === 0 && <p className="text-sm text-muted">All recorded invoices match their PO and receipts.</p>}
           <ul className="divide-y divide-border text-sm">
-            {demoInvoiceMismatches.map((invoice) => (
+            {mismatches.map(({ invoice, supplier, match }) => (
               <li key={invoice.code} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                 <span>
-                  <span className="font-semibold">{invoice.code}</span> · {invoice.supplier}
+                  <Link href={`/dashboard/finance/supplier-invoices/${invoice.code}${query}`} className="font-semibold underline-offset-2 hover:underline">
+                    {invoice.supplierInvoiceNo}
+                  </Link>{" "}
+                  · {supplier?.name}
                 </span>
-                <span className="font-semibold text-danger">{invoice.result}</span>
+                <span className="font-semibold text-danger">{matchResultLabels[match.overall]}</span>
               </li>
             ))}
           </ul>
@@ -196,12 +220,12 @@ export default function ProcurementOverview({
         <Card className="space-y-4">
           <CardHeader title="Recent Rate Alerts" description="Change between the last two Rate Log entries." />
           <ul className="divide-y divide-border text-sm">
-            {rateAlerts.map(({ material, change }) => (
+            {rateAlerts.map(({ material, change, previous, latest }) => (
               <li key={material.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                 <span>
                   <span className="font-semibold">{material.name}</span>
                   <span className="block text-muted">
-                    PKR {formatNumber(material.previousRate)} → PKR {formatNumber(material.rate)} per {material.unit}
+                    PKR {formatNumber(previous)} → PKR {formatNumber(latest)} per {material.unit}
                   </span>
                 </span>
                 <span className={`font-semibold tabular-nums ${change > 10 ? "text-danger" : ""}`}>

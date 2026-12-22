@@ -1,6 +1,6 @@
 "use client";
 
-import Button, { LinkButton } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import Card, { CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import StatusText from "@/components/ui/status-text";
@@ -81,10 +81,15 @@ export default function MaterialRequestDetail({
               Copy to New Request
             </LinkButton>
           )}
-          {request.status === "APPROVED" && (
-            <Button type="button" disabled title="Purchase Orders (R4) are added in the next frontend group.">
+          {canCreate && request.status === "APPROVED" && (
+            <LinkButton href={`/dashboard/procurement/purchase-orders/new?project=${projectId}&mr=${request.code}`}>
               Create Purchase Order
-            </Button>
+            </LinkButton>
+          )}
+          {request.poCode && (
+            <LinkButton href={`/dashboard/procurement/purchase-orders/${request.poCode}?project=${projectId}`} variant="secondary">
+              View {request.poCode}
+            </LinkButton>
           )}
         </div>
       </div>
@@ -93,14 +98,8 @@ export default function MaterialRequestDetail({
         message={justCreated ? `${request.code} is shown as Pending approval and would notify the Project Manager.` : null}
       />
 
-      {request.status === "APPROVED" && (
-        <p className="text-sm text-muted">Purchase orders (R4) are added in the next frontend group.</p>
-      )}
-
       {request.status === "PENDING_APPROVAL" && (
-        <p className="text-sm text-muted">
-          The Project Manager approves or rejects requests from Approvals (P9), which is added with the CostTrace screens.
-        </p>
+        <p className="text-sm text-muted">The Project Manager approves or rejects this request from Approvals.</p>
       )}
 
       {request.status === "REJECTED" && (
