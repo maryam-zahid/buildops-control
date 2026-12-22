@@ -52,6 +52,21 @@ export const Permission = {
 
   // Module 4: procurement stock and material requests (frontend on demo data)
   PROCUREMENT_VIEW: "PROCUREMENT_VIEW",
+
+  // Module 7: drawings and approvals (frontend on demo data)
+  DRAWING_VIEW: "DRAWING_VIEW",
+
+  // Module 6: inspections, defects and RFIs (frontend on demo data)
+  QUALITY_VIEW: "QUALITY_VIEW",
+
+  // Module 8: task readiness board (frontend on demo data)
+  READINESS_VIEW: "READINESS_VIEW",
+
+  // Module 9: delay reports and delay chain (frontend on demo data)
+  DELAY_VIEW: "DELAY_VIEW",
+
+  // Project Manager approvals inbox (frontend on demo data)
+  APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
 
 export type Permission =
@@ -86,6 +101,11 @@ export const rolePermissions: Readonly<
     Permission.NOTIFICATION_VIEW,
     Permission.COST_VIEW,
     Permission.PROCUREMENT_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
+    Permission.READINESS_VIEW,
+    Permission.DELAY_VIEW,
+    Permission.APPROVAL_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -100,6 +120,9 @@ export const rolePermissions: Readonly<
     Permission.NOTIFICATION_VIEW,
     Permission.SITE_ISSUE_REPORT,
     Permission.COST_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
+    Permission.READINESS_VIEW,
   ],
 
   [Role.WORKER]: [
@@ -122,6 +145,8 @@ export const rolePermissions: Readonly<
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
     Permission.NOTIFICATION_VIEW,
+    Permission.DRAWING_VIEW,
+    Permission.QUALITY_VIEW,
   ],
 
   [Role.CLIENT]: [
@@ -129,6 +154,7 @@ export const rolePermissions: Readonly<
     Permission.PROJECT_VIEW,
     Permission.PROGRESS_VIEW,
     Permission.NOTIFICATION_VIEW,
+    Permission.DRAWING_VIEW,
   ],
 };
 
