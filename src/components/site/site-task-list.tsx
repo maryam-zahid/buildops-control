@@ -2,6 +2,7 @@ import { LinkButton } from "@/components/ui/button";
 import Card from "@/components/ui/card";
 import ProgressBar from "@/components/ui/progress-bar";
 import StatusText from "@/components/ui/status-text";
+import LiveTaskReadiness from "@/components/readiness/live-task-readiness";
 
 import {
   formatDate,
@@ -63,6 +64,12 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                     {task.plannedQuantity ? ` of ${formatQuantity(task.plannedQuantity, task.unit)}` : "%"}
                   </dd>
                 </div>
+                <div className="col-span-2">
+                  <dt className="app-description">Readiness</dt>
+                  <dd>
+                    <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                  </dd>
+                </div>
               </dl>
 
               <ProgressBar value={task.progressPercent} label="Verified progress" />
@@ -96,6 +103,7 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                 <th scope="col" className="p-3">Deadline</th>
                 <th scope="col" className="p-3">Priority</th>
                 <th scope="col" className="p-3">Progress</th>
+                <th scope="col" className="p-3">Readiness</th>
                 {tasks.some((task) => task.activeWorkers !== undefined) && (
                   <th scope="col" className="p-3">Workers</th>
                 )}
@@ -124,6 +132,9 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                       <StatusText label={taskPriorityLabels[task.priority]} colorClass={taskPriorityColors[task.priority]} />
                     </td>
                     <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
+                    <td className="p-3">
+                      <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                    </td>
                     {task.activeWorkers !== undefined && (
                       <td className="p-3 tabular-nums">{task.activeWorkers}</td>
                     )}

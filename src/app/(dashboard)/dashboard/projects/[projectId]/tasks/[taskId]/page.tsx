@@ -19,6 +19,9 @@ import StatusText from "@/components/ui/status-text";
 import DependencyManager from "@/components/tasks/dependency-manager";
 import TaskTeamManager from "@/components/tasks/task-team-manager";
 import PhotoGallery from "@/components/site/photo-gallery";
+import TaskTabs from "@/components/tasks/task-tabs";
+import TaskDemoPanel, { type TaskDemoKind } from "@/components/readiness/task-demo-panels";
+import { todayInPakistan } from "@/lib/dates";
 
 import { Role } from "@/generated/prisma/enums";
 
@@ -32,6 +35,14 @@ import {
   taskStatusColors,
   taskStatusLabels,
 } from "@/constants/project";
+
+const demoTabs: { key: TaskDemoKind; label: string }[] = [
+  { key: "materials", label: "Materials" },
+  { key: "equipment", label: "Equipment" },
+  { key: "drawing", label: "Drawing" },
+  { key: "quality", label: "Quality" },
+  { key: "readiness", label: "Readiness" },
+];
 
 type TaskPageProps = {
   params: Promise<{ projectId: string; taskId: string }>;
@@ -96,6 +107,13 @@ async function TaskContent({ params }: TaskPageProps) {
         }
       />
 
+      <TaskTabs
+        tabs={[
+          {
+            key: "overview",
+            label: "Overview",
+            content: (
+              <>
       <div className="grid grid-cols-1 gap-6 desktop:grid-cols-3">
         <Card className="space-y-5 desktop:col-span-2">
           <CardHeader
@@ -146,6 +164,13 @@ async function TaskContent({ params }: TaskPageProps) {
         </Card>
       </div>
 
+              </>
+            ),
+          },
+          {
+            key: "dependencies",
+            label: "Dependencies",
+            content: (
       <DependencyManager
         projectId={projectId}
         taskId={taskId}
@@ -155,6 +180,12 @@ async function TaskContent({ params }: TaskPageProps) {
         canManage={canManage}
       />
 
+            ),
+          },
+          {
+            key: "team",
+            label: "Team",
+            content: (
       <TaskTeamManager
         projectId={projectId}
         taskId={taskId}
@@ -167,6 +198,12 @@ async function TaskContent({ params }: TaskPageProps) {
         canAssignWorkers={canAssignWorkers}
       />
 
+            ),
+          },
+          {
+            key: "progress",
+            label: "Progress",
+            content: (
       <Card className="space-y-5">
         <CardHeader
           title="Progress Reports"
@@ -212,6 +249,15 @@ async function TaskContent({ params }: TaskPageProps) {
           </ul>
         )}
       </Card>
+            ),
+          },
+          ...demoTabs.map((tab) => ({
+            key: tab.key,
+            label: `${tab.label} (demo)`,
+            content: <TaskDemoPanel projectId={projectId} taskId={taskId} taskName={task.name} today={todayInPakistan()} kind={tab.key} />,
+          })),
+        ]}
+      />
     </div>
   );
 }

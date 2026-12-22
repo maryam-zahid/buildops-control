@@ -1,4 +1,7 @@
 import { getSupervisorSummary } from "@/services/dashboard.service";
+import { loadProcurementProjects } from "@/lib/procurement-projects";
+import { todayInPakistan } from "@/lib/dates";
+import { SupervisorDemoPanel } from "./demo-panels";
 
 import RoleWorkspace from "./role-workspace";
 
@@ -39,29 +42,37 @@ const features: DashboardFeature[] = [
   {
     title: "Quality Inspections",
     description:
-      "Complete inspection checklists and record defects or reinspection requirements.",
+      "Complete inspection checklists and record defects or reinspection requirements (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
   {
     title: "Site Issues and RFIs",
     description:
       "Report construction issues and requests for information.",
+    href: "/dashboard/site/issues",
+    actionLabel: "Open Issues",
   },
   {
     title: "Material Receipts",
     description:
-      "Record and verify material quantities received at the site.",
+      "Goods received today are shown on the Daily Site Report.",
+    href: "/dashboard/site/daily-reports",
+    actionLabel: "Open Daily Reports",
   },
   {
     title: "Budget Change Requests",
     description:
-      "Submit justified budget change requests for management review.",
+      "Submit justified budget change requests for management review (open a project).",
+    href: "/dashboard/projects",
+    actionLabel: "Choose Project",
   },
 ];
 
 export default async function SiteSupervisorDashboard({
   user,
 }: DashboardProps) {
-  const summary = await getSupervisorSummary();
+  const [summary, { projects }] = await Promise.all([getSupervisorSummary(), loadProcurementProjects(undefined)]);
 
   return (
     <RoleWorkspace
@@ -81,6 +92,8 @@ export default async function SiteSupervisorDashboard({
           tone: summary.dailyReportSubmittedToday ? "success" : "danger",
         },
       ]}
-    />
+    >
+      {projects.length > 0 && <SupervisorDemoPanel projects={projects} today={todayInPakistan()} />}
+    </RoleWorkspace>
   );
 }

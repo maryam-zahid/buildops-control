@@ -11,6 +11,8 @@ import LoadingCard from "@/components/ui/loading-card";
 import DailyReportForm from "@/components/site/daily-report-form";
 import DailyReportList from "@/components/site/daily-report-list";
 import RoleNotice from "@/components/site/role-notice";
+import ReceivedToday from "@/components/site/received-today";
+import { todayInPakistan } from "@/lib/dates";
 
 async function DailyReportsContent() {
   await requirePagePermission(Permission.DAILY_REPORT_MANAGE);
@@ -35,7 +37,10 @@ async function DailyReportsContent() {
           description="Ask the administrator to add you to a project before submitting daily reports."
         />
       ) : (
-        <DailyReportForm projects={projects} />
+        <>
+          <ReceivedToday projects={projects.map((project) => ({ id: project.id, name: project.name }))} today={todayInPakistan()} />
+          <DailyReportForm projects={projects} />
+        </>
       )}
 
       <section className="space-y-4">

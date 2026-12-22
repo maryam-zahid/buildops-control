@@ -10,6 +10,7 @@ import { getProjectProgress } from "@/services/progress.service";
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import { LinkButton } from "@/components/ui/button";
+import { Role } from "@/generated/prisma/enums";
 import Card, { CardHeader } from "@/components/ui/card";
 import LoadingCard from "@/components/ui/loading-card";
 import StatGrid from "@/components/ui/stat-grid";
@@ -165,6 +166,60 @@ async function ProjectContent({ params }: ProjectPageProps) {
               description="Bill of quantities with rate analysis, estimated cost, versions and budget changes. Demo data until CostTrace is built."
               href={`${base}/boq`}
               actionLabel="Open BOQ"
+            />
+          )}
+
+          {can(Permission.DRAWING_VIEW) && (
+            <DashboardFeatureCard
+              title={user.role === Role.CLIENT ? "Drawing Approvals" : "Drawings"}
+              description="Drawing versions with Project Manager and Client approval and revision history. Demo data."
+              href={`${base}/drawings`}
+              actionLabel="Open Drawings"
+            />
+          )}
+
+          {can(Permission.QUALITY_VIEW) && (
+            <DashboardFeatureCard
+              title="Inspections, Defects and RFIs"
+              description="Checklist inspections, defects with re-inspection, and requests for information. Demo data."
+              href={user.role === Role.ARCHITECT ? `${base}/rfis` : `${base}/inspections`}
+              actionLabel={user.role === Role.ARCHITECT ? "Open RFIs" : "Open Quality"}
+            />
+          )}
+
+          {can(Permission.READINESS_VIEW) && (
+            <DashboardFeatureCard
+              title="Task Readiness"
+              description="Ready, at-risk and blocked tasks from six checks. Demo data."
+              href={`${base}/readiness`}
+              actionLabel="Open Readiness"
+            />
+          )}
+
+          {can(Permission.DELAY_VIEW) && (
+            <DashboardFeatureCard
+              title="Delay Reports"
+              description="Reported delays and their cause chain for confirmation. Demo data."
+              href={`${base}/delays`}
+              actionLabel="Open Delays"
+            />
+          )}
+
+          {can(Permission.COST_VIEW) && (user.role === Role.PROJECT_MANAGER || user.role === Role.SYSTEM_ADMIN) && (
+            <DashboardFeatureCard
+              title="Costs, Client Billing and Reports"
+              description="Labour and other costs, client invoices and the five cost reports. Demo data."
+              href={`${base}/cost-reports`}
+              actionLabel="Open Cost Reports"
+            />
+          )}
+
+          {user.role === Role.CLIENT && (
+            <DashboardFeatureCard
+              title="Invoices and Payments"
+              description="Milestone invoices and your recorded payments. Demo data."
+              href={`${base}/invoices`}
+              actionLabel="Open Invoices"
             />
           )}
 
