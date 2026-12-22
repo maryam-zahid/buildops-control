@@ -1,8 +1,9 @@
 import GlobalSearch from "@/components/layout/global-search";
+import AppBrand from "@/components/layout/app-brand";
 import NotificationMenu from "@/components/layout/notification-menu";
 import AccountMenu from "@/components/layout/account-menu";
 import MobileNavigation from "@/components/layout/mobile-navigation";
-import type { Permission } from "@/constants/permissions";
+import { Permission } from "@/constants/permissions";
 import type { DashboardUser } from "@/types/dashboard.types";
 
 type DashboardNavbarProps = {
@@ -49,14 +50,7 @@ export default function DashboardNavbar({
           "
         >
 <MobileNavigation permissions={permissions} />
-          <p
-            className="
-              truncate text-sm font-bold
-              text-primary tablet:hidden
-            "
-          >
-            BuildOps Control
-          </p>
+          <AppBrand compact />
         </div>
 
         {/* Search field */}
@@ -82,7 +76,9 @@ export default function DashboardNavbar({
             tablet:order-3 tablet:gap-3
           "
         >
-          <NotificationMenu />
+          <NotificationMenu
+            enabled={permissions.includes(Permission.NOTIFICATION_VIEW)}
+          />
 
           <AccountMenu user={user} />
         </div>

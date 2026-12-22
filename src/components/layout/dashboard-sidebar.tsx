@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AppBrand from "@/components/layout/app-brand";
 import { Suspense } from "react";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
@@ -34,18 +34,7 @@ export default function DashboardSidebar({
           px-5 wide:px-6
         "
       >
-        <Link
-          href="/dashboard"
-          className="block min-w-0"
-        >
-          <p className="whitespace-nowrap text-lg font-bold leading-tight text-primary wide:text-xl">
-            BuildOps Control
-          </p>
-
-          <p className="mt-1 text-xs text-muted">
-            Management Workspace
-          </p>
-        </Link>
+        <AppBrand />
       </div>
 
       {/* Navigation */}

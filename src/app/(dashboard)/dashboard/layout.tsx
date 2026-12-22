@@ -9,6 +9,9 @@ import {
 } from "@/lib/permission-resolver";
 import { getNavigationPermissions } from "@/constants/navigation";
 import DashboardShell from "@/components/layout/dashboard-shell";
+import NotificationProvider from "@/components/notifications/notification-provider";
+import { getDemoNotifications } from "@/demo/notifications";
+import { Permission } from "@/constants/permissions";
 
 import type {
   DashboardUser,
@@ -37,13 +40,29 @@ async function ProtectedDashboard({
     role: user.role,
   };
 
+  const navigationPermissions = getNavigationPermissions(
+    user.role,
+    permissions
+  );
+
+  const notificationEnabled = navigationPermissions.includes(
+    Permission.NOTIFICATION_VIEW
+  );
+
   return (
-    <DashboardShell
-  user={dashboardUser}
-  permissions={getNavigationPermissions(user.role, permissions)}
->
-  {children}
-</DashboardShell>
+    <NotificationProvider
+      key={`${user.email}:${user.role}:${notificationEnabled}`}
+      initialItems={
+        notificationEnabled ? getDemoNotifications(user.role) : []
+      }
+    >
+      <DashboardShell
+        user={dashboardUser}
+        permissions={navigationPermissions}
+      >
+        {children}
+      </DashboardShell>
+    </NotificationProvider>
   );
 }
 

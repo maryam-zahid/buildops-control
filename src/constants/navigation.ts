@@ -28,6 +28,12 @@ const workspaceNavigation: NavigationGroup = {
       exact: true,
       permission: Permission.DASHBOARD_VIEW,
     },
+
+    {
+      label: "Notifications",
+      href: "/dashboard/notifications",
+      permission: Permission.NOTIFICATION_VIEW,
+    },
   ],
 };
 
@@ -125,6 +131,12 @@ const siteNavigation: NavigationGroup = {
       href: "/dashboard/site/daily-reports",
       permission: Permission.DAILY_REPORT_MANAGE,
     },
+
+    {
+      label: "Issue Reports",
+      href: "/dashboard/site/issues",
+      permission: Permission.SITE_ISSUE_REPORT,
+    },
   ],
 };
 
@@ -152,6 +164,7 @@ const operationalPermissions: readonly Permission[] = [
   Permission.PROGRESS_SUBMIT,
   Permission.PROGRESS_VERIFY,
   Permission.DAILY_REPORT_MANAGE,
+  Permission.SITE_ISSUE_REPORT,
 ];
 
 export function getNavigationPermissions(

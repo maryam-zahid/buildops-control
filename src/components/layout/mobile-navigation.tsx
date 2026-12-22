@@ -5,7 +5,7 @@ import {
   useId,
   useRef,
 } from "react";
-import Link from "next/link";
+import AppBrand from "@/components/layout/app-brand";
 
 import SidebarNavigation from "@/components/layout/sidebar-navigation";
 
@@ -90,20 +90,10 @@ export default function MobileNavigation({
           {/* Drawer header */}
 
           <div className="space-y-4 border-b border-border p-5">
-            <div>
-              <Link
-                href="/dashboard"
-                onClick={closeMenu}
-                id={titleId}
-                className="text-lg font-bold text-primary"
-              >
-                BuildOps Control
-              </Link>
-
-              <p className="mt-1 text-xs text-muted">
-                Management Workspace
-              </p>
-            </div>
+            <AppBrand
+              id={titleId}
+              onNavigate={closeMenu}
+            />
 
             <button
               type="button"

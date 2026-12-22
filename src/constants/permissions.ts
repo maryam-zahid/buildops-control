@@ -40,6 +40,15 @@ export const Permission = {
 
   // Read-only monitoring of a project's site records
   SITE_REPORT_VIEW: "SITE_REPORT_VIEW",
+
+  // Site issue and delay reports (frontend on demo data until SiteIssue exists)
+  SITE_ISSUE_REPORT: "SITE_ISSUE_REPORT",
+
+  // Module 10: notifications (frontend on demo data)
+  NOTIFICATION_VIEW: "NOTIFICATION_VIEW",
+
+  // Module 5: CostTrace BOQ, estimated cost and budget changes (frontend on demo data)
+  COST_VIEW: "COST_VIEW",
 } as const;
 
 export type Permission =
@@ -71,6 +80,8 @@ export const rolePermissions: Readonly<
     Permission.TASK_ASSIGN,
     Permission.PROGRESS_VIEW,
     Permission.SITE_REPORT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.COST_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -82,28 +93,37 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VIEW,
     Permission.DAILY_REPORT_MANAGE,
     Permission.SITE_REPORT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.SITE_ISSUE_REPORT,
+    Permission.COST_VIEW,
   ],
 
   [Role.WORKER]: [
     Permission.DASHBOARD_VIEW,
     Permission.TASK_VIEW,
     Permission.PROGRESS_SUBMIT,
+    Permission.NOTIFICATION_VIEW,
+    Permission.SITE_ISSUE_REPORT,
   ],
 
   [Role.PROCUREMENT_OFFICER]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
+    Permission.NOTIFICATION_VIEW,
+    Permission.COST_VIEW,
   ],
 
   [Role.ARCHITECT]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
+    Permission.NOTIFICATION_VIEW,
   ],
 
   [Role.CLIENT]: [
     Permission.DASHBOARD_VIEW,
     Permission.PROJECT_VIEW,
     Permission.PROGRESS_VIEW,
+    Permission.NOTIFICATION_VIEW,
   ],
 };
 
