@@ -49,6 +49,9 @@ export const Permission = {
 
   // Module 5: CostTrace BOQ, estimated cost and budget changes (frontend on demo data)
   COST_VIEW: "COST_VIEW",
+
+  // Module 4: procurement stock and material requests (frontend on demo data)
+  PROCUREMENT_VIEW: "PROCUREMENT_VIEW",
 } as const;
 
 export type Permission =
@@ -82,6 +85,7 @@ export const rolePermissions: Readonly<
     Permission.SITE_REPORT_VIEW,
     Permission.NOTIFICATION_VIEW,
     Permission.COST_VIEW,
+    Permission.PROCUREMENT_VIEW,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -111,6 +115,7 @@ export const rolePermissions: Readonly<
     Permission.PROJECT_VIEW,
     Permission.NOTIFICATION_VIEW,
     Permission.COST_VIEW,
+    Permission.PROCUREMENT_VIEW,
   ],
 
   [Role.ARCHITECT]: [

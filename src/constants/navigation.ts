@@ -95,6 +95,28 @@ const projectNavigation: NavigationGroup = {
 };
 
 /* ========================================
+   PROCUREMENT NAVIGATION (demo data)
+======================================== */
+
+const procurementNavigation: NavigationGroup = {
+  title: "Procurement",
+
+  items: [
+    {
+      label: "Stock",
+      href: "/dashboard/procurement/stock",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+
+    {
+      label: "Material Requests",
+      href: "/dashboard/procurement/material-requests",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+  ],
+};
+
+/* ========================================
    SITE WORK NAVIGATION
 ======================================== */
 
@@ -147,6 +169,7 @@ const siteNavigation: NavigationGroup = {
 const navigationGroups: NavigationGroup[] = [
   workspaceNavigation,
   projectNavigation,
+  procurementNavigation,
   siteNavigation,
   administrationNavigation,
 ];
