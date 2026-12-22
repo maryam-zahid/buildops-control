@@ -6,7 +6,6 @@ import { Role } from "@/generated/prisma/enums";
 import { requirePageProjectAccess } from "@/lib/project-access";
 import { Permission } from "@/constants/permissions";
 import { getProjectById } from "@/services/projects.service";
-import { getDemoBoqItems } from "@/demo/boq";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -49,9 +48,13 @@ async function BoqContent({ params }: BoqPageProps) {
 
       <CostPageLinks projectId={projectId} current="boq" />
 
-      <DemoDataNotice message="Demo BOQ. Adding, editing and locking work on screen only; nothing is saved." />
+      <DemoDataNotice message="Demo BOQ. Changes are shared with Estimated Cost, Versions and Budget Changes until you reload; nothing is saved." />
 
-      <BoqWorkspace projectId={projectId} initialItems={getDemoBoqItems()} canEdit={canEdit} />
+      <BoqWorkspace
+        projectId={projectId}
+        canEdit={canEdit}
+        approverName={`${user.firstName} ${user.lastName}`}
+      />
     </div>
   );
 }

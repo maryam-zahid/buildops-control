@@ -4,11 +4,9 @@ import { notFound } from "next/navigation";
 import { Role } from "@/generated/prisma/enums";
 
 import { requirePageProjectAccess } from "@/lib/project-access";
-import { calculateItemCost } from "@/lib/boq";
 import { Permission } from "@/constants/permissions";
 import { roleLabels } from "@/constants/roles";
 import { getProjectById } from "@/services/projects.service";
-import { demoBaseline, getDemoBoqItems, getDemoBudgetChanges } from "@/demo/boq";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -37,12 +35,6 @@ async function BudgetChangesContent({ params }: BudgetChangesPageProps) {
     notFound();
   }
 
-  const items = getDemoBoqItems().map((item) => ({
-    code: item.code,
-    label: `${item.code} ${item.description}`,
-    total: calculateItemCost(item).total,
-  }));
-
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
@@ -54,12 +46,10 @@ async function BudgetChangesContent({ params }: BudgetChangesPageProps) {
 
       <CostPageLinks projectId={projectId} current="budget-changes" />
 
-      <DemoDataNotice message="Demo budget changes. Requests and decisions are not saved." />
+      <DemoDataNotice message="Demo budget changes, shared with the BOQ, Estimated Cost and Versions screens until you reload. Nothing is saved." />
 
       <BudgetChanges
-        initialChanges={getDemoBudgetChanges()}
-        items={items}
-        baseline={demoBaseline}
+        projectId={projectId}
         coveredArea={project.coveredArea}
         canRequest={user.role === Role.SITE_SUPERVISOR || user.role === Role.PROJECT_MANAGER}
         canDecide={user.role === Role.PROJECT_MANAGER}

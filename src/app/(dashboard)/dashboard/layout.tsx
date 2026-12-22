@@ -10,6 +10,7 @@ import {
 import { getNavigationPermissions } from "@/constants/navigation";
 import DashboardShell from "@/components/layout/dashboard-shell";
 import NotificationProvider from "@/components/notifications/notification-provider";
+import DemoProjectDataProvider from "@/components/demo/demo-project-data-provider";
 import { getDemoNotifications } from "@/demo/notifications";
 import { Permission } from "@/constants/permissions";
 
@@ -56,12 +57,14 @@ async function ProtectedDashboard({
         notificationEnabled ? getDemoNotifications(user.role) : []
       }
     >
-      <DashboardShell
-        user={dashboardUser}
-        permissions={navigationPermissions}
-      >
-        {children}
-      </DashboardShell>
+      <DemoProjectDataProvider key={`${user.email}:${user.role}`}>
+        <DashboardShell
+          user={dashboardUser}
+          permissions={navigationPermissions}
+        >
+          {children}
+        </DashboardShell>
+      </DemoProjectDataProvider>
     </NotificationProvider>
   );
 }

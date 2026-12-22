@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
-import Button from "@/components/ui/button";
+import Button, { LinkButton } from "@/components/ui/button";
 import Card, { CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import FormField from "@/components/ui/form-field";
@@ -12,9 +12,19 @@ import DemoResultMessage from "@/components/demo/demo-result-message";
 import { costPerArea } from "@/lib/boq";
 import { formatNumber, formatSignedNumber } from "@/constants/format";
 import { formatDate } from "@/constants/project";
-import { budgetChangeStatusColors, budgetChangeStatusLabels } from "@/demo/boq";
-
-import type { BudgetChangeItem } from "@/types/boq.types";
+import {
+  boqTotal,
+  budgetChangeStatusColors,
+  budgetChangeStatusLabels,
+  itemLabel,
+  itemTotal,
+} from "@/demo/boq";
+import {
+  addBudgetChange,
+  decideBudgetChange,
+  nextBudgetChangeCode,
+} from "@/demo/cost-state";
+import { useCostDemo } from "@/components/demo/demo-project-data-provider";
 
 /* ========================================
    BUDGET CHANGES (K2 request, B7 decision)
@@ -22,12 +32,8 @@ import type { BudgetChangeItem } from "@/types/boq.types";
    the PM approves or rejects with an impact preview. Demo only.
 ======================================== */
 
-export type BoqItemOption = { code: string; label: string; total: number };
-
 type BudgetChangesProps = {
-  initialChanges: BudgetChangeItem[];
-  items: BoqItemOption[];
-  baseline: { version: number; total: number };
+  projectId: string;
   coveredArea: number;
   canRequest: boolean;
   canDecide: boolean;
@@ -38,19 +44,25 @@ type RequestValues = { itemCode: string; amount: string; reason: string };
 type Errors = Partial<Record<keyof RequestValues | "decisionNote", string[]>>;
 
 export default function BudgetChanges({
-  initialChanges,
-  items,
-  baseline,
+  projectId,
   coveredArea,
   canRequest,
   canDecide,
   requester,
 }: BudgetChangesProps) {
-  const [changes, setChanges] = useState(initialChanges);
+  const { state, update } = useCostDemo(projectId);
+  const changes = state.budgetChanges;
+  const items = state.items.map((item) => ({
+    code: item.code,
+    label: itemLabel(item),
+    total: itemTotal(item),
+  }));
+  const baseline = { version: state.version, total: boqTotal(state.items) };
+
   const [values, setValues] = useState<RequestValues>({ itemCode: "", amount: "", reason: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [selectedId, setSelectedId] = useState<string | null>(
-    initialChanges.find((change) => change.status === "PENDING")?.id ?? null
+    changes.find((change) => change.status === "PENDING")?.id ?? null
   );
   const [decisionNote, setDecisionNote] = useState("");
   const [result, setResult] = useState<string | null>(null);
@@ -77,12 +89,13 @@ export default function BudgetChanges({
     }
 
     const item = items.find((option) => option.code === values.itemCode)!;
-    const id = `bcr-new-${changes.length + 1}`;
+    const code = nextBudgetChangeCode(state);
+    const id = `bcr-new-${code}`;
 
-    setChanges((current) => [
-      {
+    update((current) =>
+      addBudgetChange(current, {
         id,
-        code: `BCR-${String(current.length + 1).padStart(3, "0")}`,
+        code,
         boqItemCode: item.code,
         boqItemLabel: item.label,
         amount,
@@ -93,9 +106,8 @@ export default function BudgetChanges({
         date: new Date().toISOString().slice(0, 10),
         status: "PENDING",
         decisionNote: null,
-      },
-      ...current,
-    ]);
+      })
+    );
     setSelectedId(id);
     setValues({ itemCode: "", amount: "", reason: "" });
     setResult("The request is shown as Pending for the Project Manager.");
@@ -110,22 +122,39 @@ export default function BudgetChanges({
     }
 
     setErrors({});
-    setChanges((current) =>
-      current.map((change) =>
-        change.id === selected.id
-          ? { ...change, status, decisionNote: decisionNote.trim() || null }
-          : change
+    update((current) =>
+      decideBudgetChange(
+        current,
+        selected.id,
+        status,
+        decisionNote.trim() || null,
+        requester.name,
+        new Date().toISOString().slice(0, 10)
       )
     );
     setDecisionNote("");
     setResult(
       status === "APPROVED"
-        ? `${selected.code} is shown as approved, and BOQ version ${baseline.version + 1} would become the new baseline.`
+        ? `${selected.code} is shown as approved, and BOQ version ${baseline.version + 1} is now the baseline on every cost screen.`
         : `${selected.code} is shown as rejected; the baseline stays at version ${baseline.version}.`
     );
   }
 
   const pending = selected?.status === "PENDING";
+
+  if (state.stage === "DRAFT") {
+    return (
+      <Card className="space-y-4">
+        <CardHeader
+          title="BOQ not approved yet"
+          description={`Budget changes start after the BOQ is locked. Version ${state.version} is still a draft.`}
+        />
+        <LinkButton href={`/dashboard/projects/${projectId}/boq`} variant="secondary">
+          Open BOQ
+        </LinkButton>
+      </Card>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-6 desktop:space-y-8">

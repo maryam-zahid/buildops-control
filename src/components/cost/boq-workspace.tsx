@@ -13,8 +13,10 @@ import DemoResultMessage from "@/components/demo/demo-result-message";
 import BoqItemEditor from "@/components/cost/boq-item-editor";
 
 import { calculateItemCost, isMissingRate, sumCosts } from "@/lib/boq";
-import { formatNumber, formatPKRMillions } from "@/constants/format";
+import { formatNumber, formatPKRMillions, formatSignedNumber } from "@/constants/format";
 import { boqVersionStatusColors, boqVersionStatusLabels } from "@/demo/boq";
+import { lockBoq, saveBoqItem } from "@/demo/cost-state";
+import { useCostDemo } from "@/components/demo/demo-project-data-provider";
 
 import { boqPhases, type BoqItem, type BoqPhase } from "@/types/boq.types";
 
@@ -22,18 +24,20 @@ import { boqPhases, type BoqItem, type BoqPhase } from "@/types/boq.types";
    BOQ WORKSPACE (K1, B2, B5)
    Draft BOQ: add and edit items, then Approve & Lock.
    Locked BOQ: read-only; changes go through Budget Changes.
-   Demo state only; a reload restores the sample BOQ.
+   Uses the shared project demo state, so Estimated Cost, Versions
+   and Budget Changes show the same BOQ. A reload restores it.
 ======================================== */
 
 type BoqWorkspaceProps = {
   projectId: string;
-  initialItems: BoqItem[];
   canEdit: boolean;
+  approverName: string;
 };
 
-export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWorkspaceProps) {
-  const [items, setItems] = useState(initialItems);
-  const [locked, setLocked] = useState(false);
+export default function BoqWorkspace({ projectId, canEdit, approverName }: BoqWorkspaceProps) {
+  const { state, update, showDraftStage, resetToBaseline } = useCostDemo(projectId);
+  const items = state.items;
+  const locked = state.stage === "LOCKED";
   const [editing, setEditing] = useState<BoqItem | "new" | null>(null);
   const [lockOpen, setLockOpen] = useState(false);
   const [phaseFilter, setPhaseFilter] = useState<BoqPhase | "ALL">("ALL");
@@ -69,7 +73,7 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
             <h2 className="app-section-title">
               {current ? `Edit BOQ Item ${current.code}` : "New BOQ Item"}
             </h2>
-            <p className="app-description">Version 1 (draft)</p>
+            <p className="app-description">Version {state.version} (draft)</p>
           </div>
 
           <Button
@@ -87,9 +91,7 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
           boqTotalWithoutItem={totals.total - (current ? costs.get(current.id)?.total ?? 0 : 0)}
           onCancel={() => setEditing(null)}
           onSave={(saved) => {
-            setItems((list) =>
-              current ? list.map((item) => (item.id === current.id ? saved : item)) : [...list, saved]
-            );
+            update((currentState) => saveBoqItem(currentState, saved));
             setEditing(null);
             setResult(`${saved.code} is shown in the BOQ with its calculated cost.`);
           }}
@@ -102,7 +104,7 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
     <div className="min-w-0 space-y-6 desktop:space-y-8">
       <div className="flex flex-col gap-3 tablet:flex-row tablet:items-center tablet:justify-between">
         <p className="text-sm">
-          Version 1 ·{" "}
+          Version {state.version} ·{" "}
           <StatusText
             label={boqVersionStatusLabels[status]}
             colorClass={boqVersionStatusColors[status]}
@@ -123,6 +125,32 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
                 Approve &amp; Lock
               </Button>
             </>
+          )}
+
+          {locked && canEdit && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                showDraftStage();
+                setResult("The demo now shows the BOQ before its first approval (version 1 draft).");
+              }}
+            >
+              Show Draft Stage
+            </Button>
+          )}
+
+          {!locked && canEdit && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                resetToBaseline();
+                setResult("The demo is back at the locked baseline.");
+              }}
+            >
+              Restore Locked Baseline
+            </Button>
           )}
 
           {locked && (
@@ -292,7 +320,14 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
                               <td className="p-3 text-right tabular-nums">{formatNumber(cost.materialCost)}</td>
                               <td className="p-3 text-right tabular-nums">{formatNumber(cost.labourCost)}</td>
                               <td className="p-3 text-right tabular-nums">{formatNumber(cost.otherCost)}</td>
-                              <td className="p-3 text-right font-semibold tabular-nums">{formatNumber(cost.total)}</td>
+                              <td className="p-3 text-right font-semibold tabular-nums">
+                                {formatNumber(cost.total)}
+                                {cost.adjustment !== 0 && (
+                                  <span className="block text-xs font-normal text-muted">
+                                    incl. {formatSignedNumber(cost.adjustment)} approved change
+                                  </span>
+                                )}
+                              </td>
                               {editable && (
                                 <td className="p-3">
                                   <Button type="button" variant="ghost" size="small" onClick={() => setEditing(item)}>
@@ -323,14 +358,14 @@ export default function BoqWorkspace({ projectId, initialItems, canEdit }: BoqWo
 
       <ConfirmationDialog
         open={lockOpen}
-        title="Approve and lock version 1?"
+        title={`Approve and lock version ${state.version}?`}
         description={`${items.length} items, total ${formatPKRMillions(totals.total)}. After locking, items cannot be edited; changes are made only through Budget Change Requests, and each approved change creates a new version.`}
         confirmLabel="Approve and Lock"
         onCancel={() => setLockOpen(false)}
         onConfirm={() => {
           setLockOpen(false);
-          setLocked(true);
-          setResult("Version 1 is shown as locked and becomes the cost baseline in this demo.");
+          update((currentState) => lockBoq(currentState, approverName, new Date().toISOString().slice(0, 10)));
+          setResult(`Version ${state.version} is shown as locked and becomes the cost baseline in this demo.`);
         }}
       />
     </div>
