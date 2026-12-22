@@ -158,8 +158,98 @@ Sign in as the Procurement / Store Officer (member of at least one project).
 - [ ] **Material Requests (R3):** 6 requests (2 pending, 2 approved, 1 ordered, 1 rejected) with status and search filters.
 - [ ] New Request: empty date, past date, empty material, zero quantity and the same material twice each show an error; each line shows available stock and the 7-day need.
 - [ ] Submitting a valid request opens its detail as MR-0035 "Pending approval" with a demo message; it also appears in the list and the stats.
-- [ ] Approved request detail: steps show Approved; "Create Purchase Order" is disabled with a note that R4 comes next.
+- [ ] Approved request detail: steps show Approved; **Create Purchase Order** (Procurement only) opens the new PO form for that request.
 - [ ] Rejected MR-0029 shows the PM's reason and **Copy to New Request** pre-fills the form.
 - [ ] Switching the project picker shows that project's own demo data; changes in one project do not appear in another.
 - [ ] Mobile (390 px): stock and requests show as cards, dialogs fit the screen, buttons are full width.
-- [ ] `npm test` passes (31 tests: BOQ, stock ledger, material request rules and demo data consistency).
+- [ ] Covered by the full automated run in Part J.
+
+## Part J — Remaining frontend (consolidated cycle)
+
+Figures below are the demo values on **22 Dec 2026**. On later dates more purchase orders, invoices and RFIs show as late or overdue; that is expected. Every screen in this part shows a **DEMO** notice, and a page reload restores the sample data. Each project keeps its own demo data.
+
+### J1 Permissions and navigation
+- [ ] Procurement / Store Officer sidebar: Procurement → Stock, Material Requests, Purchase Orders, Goods Receipts, Suppliers, Rate Log, Equipment; Finance → Supplier Invoices, Payments.
+- [ ] Project Manager sidebar: Workspace → Approvals; Procurement and Finance groups visible but read-only (no create, record, issue or void buttons).
+- [ ] Site Supervisor, Worker, Architect and Client do not see the Procurement or Finance groups; opening `/dashboard/procurement/purchase-orders` directly shows Access Denied.
+- [ ] Permission Management lists the new keys: View Drawings and Approvals, View Inspections, Defects and RFIs, View Task Readiness, View Delay Reports, View Approvals Inbox.
+- [ ] A user who is not a member of a project gets Access Denied on every new `/dashboard/projects/[id]/…` page.
+- [ ] Project page → Project Workspace shows only the cards the role may open (Drawings, Inspections/RFIs, Readiness, Delays, Costs and Reports, Invoices for the Client).
+
+### J2 Purchase Orders (R4)
+- [ ] List: 11 POs; stats Draft 0, Issued 3, Partially Received 1, Late 2 (PO-0014, PO-0016 in red); filters by status, supplier and search.
+- [ ] MR-0031 → Create Purchase Order: supplier Al-Noor suggested, cement 400 @ 1,420 and sand 900 @ 95 prefilled; total updates when quantity or rate changes.
+- [ ] Validation: no supplier, expected date before today, zero quantity, an empty line and the same material twice each show an error.
+- [ ] Create → PO-0019 Draft with a demo message; MR-0031 now shows **Ordered** and links to PO-0019; Procurement Dashboard shows 1 approved MR without PO.
+- [ ] Issue to Supplier (confirmation) → Issued; Cancel PO needs a reason of 5+ characters; cancelling PO-0019 puts MR-0031 back to Approved.
+- [ ] Print Preview shows the order with "DEMO – NOT A VALID ORDER"; Print opens the browser print dialog.
+
+### J3 Goods Receipts (R5)
+- [ ] PO-0016 → Record Goods Receipt: steel 12 mm outstanding 2,000, steel 16 mm 1,000.
+- [ ] Accepted 1,900 + rejected 200 on steel 12 mm → error (more than outstanding). Rejected 50 without a reason → error. All zero → error. Future date → error.
+- [ ] Accepted 2,000 (12 mm) and 1,000 (16 mm) → GRN-0014 listed; PO-0016 becomes **Received**; Stock shows steel 12 mm 4,150 and the ledger has a "GRN-0014 · PO-0016" receipt.
+- [ ] A partial receipt (e.g. 500) leaves the PO **Partially received** with the rest outstanding.
+
+### J4 Suppliers, Rate Log, Equipment (R6–R8)
+- [ ] Suppliers: 6 (5 active); category filter and Active only; Add Supplier rejects a duplicate name, a bad phone number and no materials; Edit keeps changes until reload.
+- [ ] Supplier detail shows purchase history, rate history and invoiced / paid / balance.
+- [ ] Rate Log: Steel 12 mm latest PKR 275, previous 268, change +2.6%; trend chart has 3 points.
+- [ ] Add Rate 1,600 for cement (+12.7%) → warning; saving without a 10+ character note is refused; with a note the entry appears and the Procurement Dashboard rate alert shows +12.7% in red. New PO lines suggest the new rate; the BOQ total does not change.
+- [ ] Equipment: 7 items (2 available, 4 in use, 1 under repair; rent per day PKR 8,500). Allocate needs a task and an end date on or after the start; Release, Report Breakdown (reason required) and Mark Repaired change the status and the History dialog.
+- [ ] Mark CM-02 repaired, or report CM-01 broken, and check that Task Readiness changes for T-22 / T-24.
+
+### J5 Drawings (AR1, AR3, AR4, CL2, AR2)
+- [ ] Drawings list: 8 drawings; Approved 5, Under Review 2 (S-04 v2 with PM and Client, P-01 v1 with the Client), Changes Requested 1 (A-05).
+- [ ] Architect: Add Drawing validates the code (A-06 style, unique), title and file; v1 goes to Under review. Upload New Version is disabled while a version is under review; on A-05 it is enabled.
+- [ ] PM opens S-04: Approve v2 → still waiting for the Client; Client approves → v2 becomes current and v1 shows Superseded. Request Changes needs a 10+ character note.
+- [ ] Client (mobile 390 px) sees Drawing Approval with only Approve / Request Changes; history and versions tabs work.
+- [ ] Architect dashboard (AR1): changes requested 1, under review 2, assigned RFIs 2 (1 blocking) with age.
+- [ ] Architect opens Client Requirements: read-only text, no add/edit buttons, Open Drawings button.
+
+### J6 Quality and RFIs (Q1–Q4)
+- [ ] Inspections: 4 (2 pass, 2 fail); Inspections Due lists T-22, T-23 and T-31 (re-inspection).
+- [ ] Supervisor → Record Inspection: every item must be OK / Not OK; Not OK needs a description; result preview shows PASS or FAIL.
+- [ ] FAIL on a task raises one defect per Not OK item; a PASS re-inspection of T-31 resolves DEF-0007 and DEF-0008 and T-31 leaves the quality block on Readiness.
+- [ ] Defects: 2 open with age; Re-inspect opens the checklist for that task.
+- [ ] RFIs: open 2 (RFI-013 blocking), answered 1, closed 1; Blocking only filter.
+- [ ] Supervisor raises an RFI (subject 5+, question 15+ characters, assignee required) → RFI-015 Raised.
+- [ ] Architect answers RFI-013 → Answered; Supervisor can Close or send a Follow-up (back to Raised). PM closes RFI-011 (PM raised it). Admin sees no action buttons.
+
+### J7 Readiness and Delays (E1–E3)
+- [ ] Readiness Board: Ready 2 (T-25, T-26), At risk 3 (T-22, T-24, T-32), Blocked 3 (T-23, T-31, T-41); filters by phase, supervisor and critical only; Six Checks dialog lists all checks.
+- [ ] Changes elsewhere move cards: answering RFI-013 clears the RFI check of T-23; recording crush on PO-0018 changes its material check.
+- [ ] Delay Reports: Reported 2, Confirmed 1 (2 days). DR-0003 chain shows PO-0014 and CM-02 as suggested causes and T-23 (its successor) as the affected task, with the "not a legal finding" note.
+- [ ] Confirm Delay is disabled until a cause is confirmed; Confirm / Remove / Undo / Add Link work; confirming DR-0003 shows it on the Client's progress page and dashboard.
+
+### J8 CostTrace finance (K3–K7, P9, CL3)
+- [ ] Supplier Invoices: waiting for approval 2, mismatches 1 (INV-5521, quantity), approved balance PKR 3,226,000.
+- [ ] INV-5521 match view shows invoice qty 1,200 in red against 1,000 received. Record Invoice: a duplicate supplier number, future date and due date before the invoice date are refused. Void INV-5521, then billing 1,000 @ 275 against PO-0016 shows Matched (billing 1,200 again shows Quantity mismatch).
+- [ ] Void needs a reason; paid invoices cannot be voided.
+- [ ] Approvals (PM): Material Requests 2, Supplier Invoices 2 (INV-5521 listed as held), Budget Changes 1 (BCR-004), Drawings 1 (S-04 v2). Reject needs a 10+ character reason.
+- [ ] Approve BCR-004 → BOQ v3, Estimated Cost +312,000 and the Cost Reports budget all change. Approve INV-5502 → it appears in Payments. Approve MR-0034 → it can be ordered.
+- [ ] Payments: the yellow "record only" note is visible; amount above the balance, a future date and a cheque without a number are refused; recording 420,000 on SI-0003 marks it Paid.
+- [ ] Labour and Other Costs (PM): "awaiting team approval" note; labour spent PKR 4,182,000; entering an amount over an item's labour budget shows a warning.
+- [ ] Client Invoices (PM): billed 24,000,000, received 15,000,000, overdue 3,000,000 (CI-0003). New Invoice cannot exceed the unbilled 24,000,000; Record Client Payment updates the status.
+- [ ] Client: Project → Invoices and Payments is read-only (no buttons); a Site Supervisor opening that URL gets Access Denied.
+- [ ] Cost Reports (PM, Admin): budget PKR 42.0 M, committed 12.8 M, actual 6.4 M; five tabs; phase and date filters change the tables; Export PDF / Excel show the demo message.
+
+### J9 Upgraded existing screens
+- [ ] PM dashboard: live statistics unchanged; live S-curve for the first project; demo cost figures, pending approvals (6) and readiness panel with DEMO notice.
+- [ ] Supervisor dashboard: demo due inspections, open RFIs and alerts (blocked tasks, CM-02 under repair, late POs).
+- [ ] Client dashboard: verified progress (live) plus demo confirmed delays, drawings awaiting approval and invoices.
+- [ ] Tasks list, Supervised Tasks and My Tasks show a Readiness column / badge with a DEMO tag; completed tasks show "Done".
+- [ ] Task Details: tabs Overview, Dependencies, Team, Progress (live and unchanged) and Materials, Equipment, Drawing, Quality, Readiness (demo).
+- [ ] Daily Site Reports: "Received Today" panel (read-only, demo) and Report Issue link above the unchanged live form.
+- [ ] Progress: Progress by Zone and Phase Drill-down (live, for roles that can view tasks); Confirmed Delays card (demo).
+- [ ] Schedule: Week / Month buttons change the Gantt scale; bars, critical colour and today line stay correct.
+- [ ] Mobile 390 px and tablet 900 px: every new list shows cards, dialogs fit, tabs scroll horizontally.
+
+### J10 Automated checks
+```bash
+npm test
+npx tsc --noEmit
+npx eslint .
+npm run build
+```
+- [ ] `npm test` passes **53 tests** (BOQ, CPM, progress, stock, purchasing, project rules and demo data consistency).
+- [ ] TypeScript, ESLint and the production build finish without errors.
