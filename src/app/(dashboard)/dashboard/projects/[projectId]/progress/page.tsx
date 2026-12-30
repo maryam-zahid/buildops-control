@@ -16,6 +16,7 @@ import StatGrid from "@/components/ui/stat-grid";
 import SCurveChart from "@/components/progress/s-curve-chart";
 import ProgressDrilldown from "@/components/progress/progress-drilldown";
 import ConfirmedDelays from "@/components/progress/confirmed-delays";
+import { getConfirmedDelaySummary } from "@/services/delays.service";
 import { getEffectivePermissions } from "@/lib/permission-resolver";
 import { getProjectPlan } from "@/services/tasks.service";
 
@@ -40,10 +41,11 @@ async function ProgressContent({ params }: ProgressPageProps) {
   const permissions = await getEffectivePermissions(user.role);
   const canViewTasks = permissions.includes(Permission.TASK_VIEW);
 
-  const [project, progress, plan] = await Promise.all([
+  const [project, progress, plan, confirmedDelays] = await Promise.all([
     getProjectById(projectId),
     getProjectProgress(projectId),
     canViewTasks ? getProjectPlan(projectId) : null,
+    getConfirmedDelaySummary(projectId),
   ]);
 
   if (!project) {
@@ -170,7 +172,7 @@ async function ProgressContent({ params }: ProgressPageProps) {
         </>
       )}
 
-      <ConfirmedDelays projectId={projectId} />
+      <ConfirmedDelays delays={confirmedDelays} />
     </div>
   );
 }

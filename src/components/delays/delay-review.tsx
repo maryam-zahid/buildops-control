@@ -236,9 +236,12 @@ export default function DelayReview({
   projectId,
   delay,
   impact,
+  affected = [],
 }: {
   projectId: string;
   delay: DelayDetail;
+  /* Successors that move, for the right side of the chain. */
+  affected?: { code: string; name: string }[];
   /* Shown beside the chain (schedule impact section, added separately). */
   impact?: ReactNode;
 }) {
@@ -265,7 +268,7 @@ export default function DelayReview({
         <ChainDiagram
           links={delay.links.map((link) => ({ id: link.id, reference: link.label, description: delayCauseLabels[link.causeType], status: link.status }))}
           delay={{ code: delay.code, days: delay.estimatedDays, taskName: delay.taskName }}
-          affected={[]}
+          affected={affected}
         />
       </Card>
 

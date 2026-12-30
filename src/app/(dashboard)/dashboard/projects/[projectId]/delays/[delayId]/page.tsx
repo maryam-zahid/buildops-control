@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 
 import { requirePageProjectAccess } from "@/lib/project-access";
 import { Permission } from "@/constants/permissions";
-import { getDelayDetail } from "@/services/delays.service";
+import { getDelayDetail, getDelayImpact } from "@/services/delays.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
 import DelayReview from "@/components/delays/delay-review";
+import DelayImpactPanel from "@/components/delays/delay-impact-panel";
 
 type Props = { params: Promise<{ projectId: string; delayId: string }> };
 
@@ -19,7 +20,7 @@ async function DelayContent({ params }: Props) {
 
   await requirePageProjectAccess(projectId, [Permission.PROJECT_VIEW, Permission.DELAY_VIEW]);
 
-  const delay = await getDelayDetail(projectId, delayId);
+  const [delay, impact] = await Promise.all([getDelayDetail(projectId, delayId), getDelayImpact(projectId, delayId)]);
 
   if (!delay) {
     notFound();
@@ -33,7 +34,12 @@ async function DelayContent({ params }: Props) {
         backHref={`/dashboard/projects/${projectId}/delays`}
         backLabel="Back to Delays"
       />
-      <DelayReview projectId={projectId} delay={delay} />
+      <DelayReview
+        projectId={projectId}
+        delay={delay}
+        affected={(impact?.affected ?? []).filter((task) => task.startShiftDays > 0).slice(0, 6).map((task) => ({ code: `+${task.startShiftDays}d`, name: task.name }))}
+        impact={impact ? <DelayImpactPanel projectId={projectId} impact={impact} /> : null}
+      />
     </div>
   );
 }

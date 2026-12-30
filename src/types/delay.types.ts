@@ -80,3 +80,37 @@ export type DelayDetail = DelayListItem & {
   canManage: boolean;
   linkableRecords: LinkableRecord[];
 };
+
+/* Schedule impact of one delay (CPM with the task extended by the delay). */
+export type DelayImpactView = {
+  delayDays: number;
+  taskFloat: number;
+  taskWasCritical: boolean;
+  absorbedByFloat: number;
+  projectImpactDays: number;
+  baseProjectDuration: number;
+  newProjectDuration: number;
+  affected: {
+    id: string;
+    name: string;
+    startShiftDays: number;
+    floatBefore: number;
+    floatAfter: number;
+    becomesCritical: boolean;
+  }[];
+  /* Recorded when the PM confirmed the delay (null before confirmation). */
+  confirmed: { taskFloat: number | null; impactDays: number | null; affectedCount: number | null } | null;
+};
+
+/* Client / progress page: confirmed delays only, without internal links or owners. */
+export type ConfirmedDelaySummaryItem = {
+  id: string;
+  code: string;
+  taskName: string;
+  causeLabel: string;
+  estimatedDays: number;
+  projectImpactDays: number | null;
+  status: "CONFIRMED" | "RESOLVED";
+  confirmedAt: string | null;
+  resolvedAt: string | null;
+};

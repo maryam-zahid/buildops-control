@@ -70,7 +70,7 @@ export default function ChainDiagram({
             const y = yFor(index, affected.length);
 
             return (
-              <g key={task.code}>
+              <g key={`${task.code}-${index}`}>
                 <path d={`M ${midX + BOX_W} ${delayY + BOX_H / 2} C ${midX + BOX_W + 40} ${delayY + BOX_H / 2}, ${rightX - 40} ${y + BOX_H / 2}, ${rightX} ${y + BOX_H / 2}`} fill="none" className="stroke-muted" strokeWidth={1.5} markerEnd="url(#chain-arrow)" />
                 <Box x={rightX} y={y} title={task.code} subtitle={task.name} tone="task" />
               </g>

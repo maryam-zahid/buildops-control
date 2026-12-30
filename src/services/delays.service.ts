@@ -19,6 +19,7 @@ import { DomainError } from "@/lib/action-errors";
 import { siteActivityError } from "@/lib/project-status-rules";
 import {
   correctiveActionError,
+  delayCauseLabels,
   delayDecisionError,
   evidenceChanges,
   linkReviewError,
@@ -34,6 +35,7 @@ import { Permission } from "@/constants/permissions";
 
 import { createAuditLog } from "@/services/audit.service";
 import { computeProjectReadiness } from "@/services/readiness.service";
+import { calculateDelayImpact } from "@/lib/delay-impact";
 import {
   addDelayLinkSchema,
   correctiveActionSchema,
@@ -47,6 +49,8 @@ import type {
   DelayDetail,
   DelayLinkView,
   DelayListItem,
+  ConfirmedDelaySummaryItem,
+  DelayImpactView,
   DelayReportOptions,
   LinkableRecord,
   MyDelayReportItem,
@@ -573,7 +577,7 @@ export async function getDelayDetail(projectId: string, delayId: string): Promis
 async function loadDelayForReview(tx: Prisma.TransactionClient, projectId: string, delayId: string) {
   const delay = await tx.delayReport.findFirst({
     where: { id: delayId, projectId },
-    select: { id: true, code: true, status: true, taskId: true, links: { select: { id: true, status: true } } },
+    select: { id: true, code: true, status: true, taskId: true, estimatedDays: true, links: { select: { id: true, status: true } } },
   });
 
   if (!delay) {
@@ -743,9 +747,21 @@ export async function decideDelay(projectId: string, input: unknown) {
 
       const status = data.decision === "CONFIRM" ? DelayStatus.CONFIRMED : DelayStatus.DISMISSED;
 
+      // Record the schedule impact on the plan as it is at confirmation.
+      const impact =
+        data.decision === "CONFIRM" ? await impactOnPlan(tx, projectId, delay.taskId, delay.estimatedDays) : null;
+
       await tx.delayReport.update({
         where: { id: delay.id },
-        data: { status, decidedById: user.id, decidedAt: new Date(), decisionNote: data.note },
+        data: {
+          status,
+          decidedById: user.id,
+          decidedAt: new Date(),
+          decisionNote: data.note,
+          confirmedTaskFloat: impact?.taskFloat ?? null,
+          confirmedImpactDays: impact?.projectImpactDays ?? null,
+          confirmedAffectedCount: impact ? impact.affected.filter((task) => task.startShiftDays > 0).length : null,
+        },
       });
 
       await createAuditLog(
@@ -755,7 +771,13 @@ export async function decideDelay(projectId: string, input: unknown) {
           entityType: "DelayReport",
           entityId: delay.id,
           description: `${data.decision === "CONFIRM" ? "Confirmed" : "Dismissed"} ${delay.code}.`,
-          metadata: { projectId, confirmedLinks: delay.confirmedLinkCount, note: data.note },
+          metadata: {
+            projectId,
+            confirmedLinks: delay.confirmedLinkCount,
+            note: data.note,
+            projectImpactDays: impact?.projectImpactDays,
+            taskFloat: impact?.taskFloat,
+          },
         },
         tx
       );
@@ -833,4 +855,101 @@ export async function resolveDelay(projectId: string, input: unknown) {
     },
     { isolationLevel: "Serializable" }
   );
+}
+
+/* ========================================
+   SCHEDULE IMPACT (MODULE 9)
+   CPM is re-run with the delayed task extended by the delay days.
+   Float absorbs part or all of the delay; the rest moves successors
+   and the project finish.
+======================================== */
+
+async function impactOnPlan(client: Client, projectId: string, taskId: string, delayDays: number) {
+  const [tasks, dependencies] = await Promise.all([
+    client.task.findMany({ where: { projectId }, select: { id: true, durationDays: true } }),
+    client.taskDependency.findMany({ where: { successor: { projectId } }, select: { predecessorId: true, successorId: true } }),
+  ]);
+
+  return calculateDelayImpact(tasks, dependencies, taskId, delayDays);
+}
+
+export async function getDelayImpact(projectId: string, delayId: string): Promise<DelayImpactView | null> {
+  await requireProjectAccess(projectId, Permission.DELAY_VIEW);
+
+  const delay = await prisma.delayReport.findFirst({
+    where: { id: delayId, projectId },
+    select: {
+      taskId: true,
+      estimatedDays: true,
+      status: true,
+      confirmedTaskFloat: true,
+      confirmedImpactDays: true,
+      confirmedAffectedCount: true,
+    },
+  });
+
+  if (!delay) {
+    return null;
+  }
+
+  const impact = await impactOnPlan(prisma, projectId, delay.taskId, delay.estimatedDays);
+
+  if (!impact) {
+    return null;
+  }
+
+  const names = new Map(
+    (await prisma.task.findMany({ where: { projectId }, select: { id: true, name: true } })).map((task) => [task.id, task.name])
+  );
+
+  return {
+    ...impact,
+    affected: impact.affected.map((task) => ({
+      id: task.id,
+      name: names.get(task.id) ?? "Task",
+      startShiftDays: task.startShiftDays,
+      floatBefore: task.floatBefore,
+      floatAfter: task.floatAfter,
+      becomesCritical: task.becomesCritical,
+    })),
+    confirmed:
+      delay.status === DelayStatus.CONFIRMED || delay.status === DelayStatus.RESOLVED
+        ? { taskFloat: delay.confirmedTaskFloat, impactDays: delay.confirmedImpactDays, affectedCount: delay.confirmedAffectedCount }
+        : null,
+  };
+}
+
+/* Progress page (PM, client and others with progress access):
+   confirmed and resolved delays only, without links or owners. */
+
+export async function getConfirmedDelaySummary(projectId: string): Promise<ConfirmedDelaySummaryItem[]> {
+  await requireProjectAccess(projectId, Permission.PROGRESS_VIEW);
+
+  const delays = await prisma.delayReport.findMany({
+    where: { projectId, status: { in: [DelayStatus.CONFIRMED, DelayStatus.RESOLVED] } },
+    select: {
+      id: true,
+      code: true,
+      causeType: true,
+      estimatedDays: true,
+      status: true,
+      decidedAt: true,
+      resolvedAt: true,
+      confirmedImpactDays: true,
+      task: { select: { name: true } },
+    },
+    orderBy: { decidedAt: "desc" },
+  });
+
+  return delays.map((delay) => ({
+    id: delay.id,
+    code: delay.code,
+    taskName: delay.task.name,
+    causeLabel: delayCauseLabels[delay.causeType],
+    estimatedDays: delay.estimatedDays,
+    projectImpactDays: delay.confirmedImpactDays,
+    status: delay.status === DelayStatus.RESOLVED ? "RESOLVED" : "CONFIRMED",
+    confirmedAt: delay.decidedAt?.toISOString() ?? null,
+    resolvedAt: delay.resolvedAt?.toISOString() ?? null,
+  }));
 }

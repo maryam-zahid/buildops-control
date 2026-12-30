@@ -570,6 +570,12 @@ model DelayReport {
   resolvedAt       DateTime?
   resolutionNote   String?
 
+  // Schedule impact calculated when the delay is confirmed (CPM with the
+  // task extended by the delay days): float used and project days lost.
+  confirmedTaskFloat     Int?
+  confirmedImpactDays    Int?
+  confirmedAffectedCount Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

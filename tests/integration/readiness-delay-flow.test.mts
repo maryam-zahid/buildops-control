@@ -279,4 +279,53 @@ test("TC-128 dismiss needs a note; the register lists every delay with its state
   assert.equal((await svc.getProjectDelays(pid)).length, 2);
 });
 
+test("TC-129 schedule impact: float absorbs the delay first, the rest moves successors and the project", async () => {
+  // Plan now: steel 2 -> pour 1 -> walls 4 (critical chain, 7 days); tank 3 has 4 days of float.
+  as(sup);
+  const tankDelay = await svc.reportDelay({ taskId: ids.tank, causeType: "WEATHER", description: "Heavy rain, digging stopped", estimatedDays: "3", siteIssueId: "", suggestionKeys: [] });
+  const tankImpact = await svc.getDelayImpact(pid, tankDelay.id);
+  assert.equal(tankImpact?.taskFloat, 4);
+  assert.equal(tankImpact?.absorbedByFloat, 3);
+  assert.equal(tankImpact?.projectImpactDays, 0);
+  assert.equal(tankImpact?.confirmed, null);
+
+  as(worker);
+  const pourDelay = await svc.reportDelay({ taskId: ids.pour, causeType: "EQUIPMENT_BREAKDOWN", description: "Concrete mixer broke down", estimatedDays: "2", siteIssueId: "", suggestionKeys: [] });
+  await assert.rejects(svc.getDelayImpact(pid, pourDelay.id)); // workers cannot open project delays
+  as(pm);
+  const pourImpact = await svc.getDelayImpact(pid, pourDelay.id);
+  assert.equal(pourImpact?.taskWasCritical, true);
+  assert.equal(pourImpact?.projectImpactDays, 2);
+  assert.deepEqual(pourImpact?.affected.map((t) => [t.name, t.startShiftDays]), [["Plinth walls", 2]]);
+  delayIds.pour = pourDelay.id;
+  delayIds.weather = tankDelay.id;
+});
+
+test("TC-130 confirming stores the impact; the progress summary shows confirmed delays without links", async () => {
+  as(pm);
+  await svc.addDelayLink(pid, { delayId: delayIds.pour, recordKey: `ASSIGNMENT:${ids.pour}`, causeType: "EQUIPMENT_BREAKDOWN" });
+  await svc.decideDelay(pid, { delayId: delayIds.pour, decision: "CONFIRM", note: "" });
+  const stored = await prisma.delayReport.findUniqueOrThrow({ where: { id: delayIds.pour } });
+  assert.deepEqual([stored.confirmedTaskFloat, stored.confirmedImpactDays, stored.confirmedAffectedCount], [0, 2, 1]);
+  const impact = await svc.getDelayImpact(pid, delayIds.pour);
+  assert.deepEqual(impact?.confirmed, { taskFloat: 0, impactDays: 2, affectedCount: 1 });
+
+  const summary = await svc.getConfirmedDelaySummary(pid);
+  assert.deepEqual(summary.map((d) => [d.code, d.status, d.projectImpactDays]).sort(), [["DL-0001", "RESOLVED", 3], ["DL-0004", "CONFIRMED", 2]].sort());
+  // Walls is the last critical task, so its 3-day delay (DL-0001) moved the finish by 3 days.
+  assert.ok(summary.every((d) => !("links" in d)));
+  assert.equal(summary.find((d) => d.code === "DL-0004")?.causeLabel, "Equipment breakdown");
+});
+
+test("TC-131 impact follows plan changes; confirmed figures stay as recorded", async () => {
+  as(pm);
+  // pour is not a hold-point task, so the PM may remove the pour -> walls link.
+  const dep = await prisma.taskDependency.findFirstOrThrow({ where: { successorId: ids.walls } });
+  await svc.removeDependency(pid, dep.id);
+  const impact = await svc.getDelayImpact(pid, delayIds.pour);
+  assert.equal(impact?.affected.length, 0);
+  assert.ok((impact?.projectImpactDays ?? 0) < 2);
+  assert.deepEqual(impact?.confirmed, { taskFloat: 0, impactDays: 2, affectedCount: 1 });
+});
+
 test.after(async () => { await prisma.$disconnect(); });
