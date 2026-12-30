@@ -32,7 +32,7 @@ export default function ChainDiagram({
   delay,
   affected,
 }: {
-  links: readonly DelayLinkItem[];
+  links: readonly Pick<DelayLinkItem, "id" | "reference" | "description" | "status">[];
   delay: { code: string; days: number; taskName: string };
   affected: readonly { code: string; name: string }[];
 }) {

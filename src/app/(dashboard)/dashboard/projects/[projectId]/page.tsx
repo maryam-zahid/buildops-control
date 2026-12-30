@@ -199,7 +199,7 @@ async function ProjectContent({ params }: ProjectPageProps) {
           {can(Permission.READINESS_VIEW) && (
             <DashboardFeatureCard
               title="Task Readiness"
-              description="Ready, at-risk and blocked tasks from six checks. Demo data."
+              description="Ready, at-risk and blocked tasks with the record behind each blocker (live)."
               href={`${base}/readiness`}
               actionLabel="Open Readiness"
             />
@@ -208,7 +208,7 @@ async function ProjectContent({ params }: ProjectPageProps) {
           {can(Permission.DELAY_VIEW) && (
             <DashboardFeatureCard
               title="Delay Reports"
-              description="Reported delays and their cause chain for confirmation. Demo data."
+              description="Reported delays, their linked causes, the PM review and schedule impact."
               href={`${base}/delays`}
               actionLabel="Open Delays"
             />

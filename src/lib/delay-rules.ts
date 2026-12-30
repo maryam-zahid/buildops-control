@@ -138,3 +138,102 @@ export function pickSuggestions(
 export function nextDelayCode(existingCount: number) {
   return `DL-${String(existingCount + 1).padStart(4, "0")}`;
 }
+
+/* ========================================
+   PROJECT MANAGER REVIEW
+   REPORTED --confirm (>= 1 confirmed link)--> CONFIRMED --resolve--> RESOLVED
+   REPORTED --dismiss (note)--> DISMISSED
+   Links: SUGGESTED --confirm--> CONFIRMED; any --remove (note)--> REMOVED.
+   History is never deleted; removed links stay visible with the note.
+======================================== */
+
+export type DelayStatusValue = "REPORTED" | "CONFIRMED" | "DISMISSED" | "RESOLVED";
+export type LinkStatusValue = "SUGGESTED" | "CONFIRMED" | "REMOVED";
+
+const MIN_NOTE = 5;
+const hasNote = (note: string | null | undefined) => (note ?? "").trim().length >= MIN_NOTE;
+
+export function linkReviewError(
+  delayStatus: DelayStatusValue,
+  linkStatus: LinkStatusValue,
+  decision: "CONFIRM" | "REMOVE",
+  note: string | null,
+  confirmedLinkCount: number
+): string | null {
+  if (delayStatus === "DISMISSED" || delayStatus === "RESOLVED") {
+    return "This delay is closed, so its links can no longer change.";
+  }
+
+  if (decision === "CONFIRM") {
+    return linkStatus === "SUGGESTED" ? null : "Only a suggested link can be confirmed.";
+  }
+
+  if (linkStatus === "REMOVED") {
+    return "This link is already removed.";
+  }
+
+  if (!hasNote(note)) {
+    return `Say why the link is removed (at least ${MIN_NOTE} characters).`;
+  }
+
+  if (delayStatus === "CONFIRMED" && linkStatus === "CONFIRMED" && confirmedLinkCount <= 1) {
+    return "A confirmed delay needs at least one confirmed cause. Confirm another link before removing this one.";
+  }
+
+  return null;
+}
+
+export function delayDecisionError(
+  status: DelayStatusValue,
+  decision: "CONFIRM" | "DISMISS",
+  confirmedLinkCount: number,
+  note: string | null
+): string | null {
+  if (status !== "REPORTED") {
+    return "This delay has already been decided.";
+  }
+
+  if (decision === "CONFIRM" && confirmedLinkCount === 0) {
+    return "Confirm at least one cause link before confirming the delay.";
+  }
+
+  if (decision === "DISMISS" && !hasNote(note)) {
+    return `Say why the delay is dismissed (at least ${MIN_NOTE} characters).`;
+  }
+
+  return null;
+}
+
+export function resolveDelayError(status: DelayStatusValue, note: string | null): string | null {
+  if (status !== "CONFIRMED") {
+    return "Only a confirmed delay can be resolved.";
+  }
+
+  return hasNote(note) ? null : `Say how the delay was resolved (at least ${MIN_NOTE} characters).`;
+}
+
+export function correctiveActionError(status: DelayStatusValue): string | null {
+  return status === "DISMISSED" || status === "RESOLVED"
+    ? "This delay is closed, so its corrective action can no longer change."
+    : null;
+}
+
+/* Evidence changes: the record's state now versus when it was linked. */
+
+export type EvidenceChange = { field: string; before: string; after: string };
+
+export function evidenceChanges(
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>> | null
+): EvidenceChange[] {
+  if (after === null) {
+    return [{ field: "record", before: "present", after: "no longer found" }];
+  }
+
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const text = (value: unknown) => (value === undefined || value === null ? "—" : String(value));
+
+  return fields
+    .filter((field) => text(before[field]) !== text(after[field]))
+    .map((field) => ({ field, before: text(before[field]), after: text(after[field]) }));
+}

@@ -65,8 +65,10 @@ export const Permission = {
   // Module 8: task readiness board (frontend on demo data)
   READINESS_VIEW: "READINESS_VIEW",
 
-  // Module 9: delay reports and delay chain (frontend on demo data)
+  // Module 9: delay reports and delay chain (live)
   DELAY_VIEW: "DELAY_VIEW",
+  // Module 9: confirm / remove cause links, decide and resolve delays
+  DELAY_MANAGE: "DELAY_MANAGE",
 
   // Project Manager approvals inbox (frontend on demo data)
   APPROVAL_VIEW: "APPROVAL_VIEW",
@@ -108,6 +110,7 @@ export const rolePermissions: Readonly<
     Permission.QUALITY_VIEW,
     Permission.READINESS_VIEW,
     Permission.DELAY_VIEW,
+    Permission.DELAY_MANAGE,
     Permission.APPROVAL_VIEW,
   ],
 
@@ -127,6 +130,7 @@ export const rolePermissions: Readonly<
     Permission.DRAWING_VIEW,
     Permission.QUALITY_VIEW,
     Permission.READINESS_VIEW,
+    Permission.DELAY_VIEW,
   ],
 
   [Role.WORKER]: [

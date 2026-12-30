@@ -3,6 +3,7 @@ import "server-only";
 import {
   DelayLinkStatus,
   DelayRecordType,
+  DelayStatus,
   ProjectStatus,
   Role,
   SiteIssueStatus,
@@ -12,11 +13,18 @@ import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { hasEffectivePermission } from "@/lib/permission-resolver";
+import { requireProjectAccess } from "@/lib/project-access";
 import { DomainError } from "@/lib/action-errors";
 import { siteActivityError } from "@/lib/project-status-rules";
 import {
+  correctiveActionError,
+  delayDecisionError,
+  evidenceChanges,
+  linkReviewError,
   nextDelayCode,
   pickSuggestions,
+  resolveDelayError,
   suggestDelayCauses,
   type CauseSuggestion,
   type DelayRecordTypeValue,
@@ -26,9 +34,23 @@ import { Permission } from "@/constants/permissions";
 
 import { createAuditLog } from "@/services/audit.service";
 import { computeProjectReadiness } from "@/services/readiness.service";
-import { reportDelaySchema } from "@/validations/delay.schema";
+import {
+  addDelayLinkSchema,
+  correctiveActionSchema,
+  decideDelaySchema,
+  reportDelaySchema,
+  resolveDelaySchema,
+  reviewDelayLinkSchema,
+} from "@/validations/delay.schema";
 
-import type { DelayReportOptions, MyDelayReportItem } from "@/types/delay.types";
+import type {
+  DelayDetail,
+  DelayLinkView,
+  DelayListItem,
+  DelayReportOptions,
+  LinkableRecord,
+  MyDelayReportItem,
+} from "@/types/delay.types";
 
 /* ========================================
    DELAY REPORTS (MODULE 9): REPORTING
@@ -343,4 +365,472 @@ export async function getMyDelayReports(): Promise<MyDelayReportItem[]> {
     reportedByName: `${delay.reportedBy.firstName} ${delay.reportedBy.lastName}`,
     linkCount: delay._count.links,
   }));
+}
+
+/* ========================================
+   DELAY REPORTS (MODULE 9): PROJECT MANAGER REVIEW
+   The PM confirms or removes cause links (removal needs a note), adds
+   links to other project records, confirms or dismisses the delay,
+   records a corrective action and resolves it. Every change is audited;
+   nothing is deleted. Each link shows how its record changed since it
+   was linked (evidence changes).
+======================================== */
+
+const delayListSelect = {
+  id: true,
+  code: true,
+  taskId: true,
+  causeType: true,
+  description: true,
+  estimatedDays: true,
+  status: true,
+  createdAt: true,
+  task: { select: { name: true } },
+  project: { select: { name: true } },
+  reportedBy: { select: { firstName: true, lastName: true } },
+  links: { select: { status: true } },
+} satisfies Prisma.DelayReportSelect;
+
+type DelayListRow = Prisma.DelayReportGetPayload<{ select: typeof delayListSelect }>;
+
+const fullName = (user: { firstName: string; lastName: string } | null) =>
+  user ? `${user.firstName} ${user.lastName}` : null;
+
+function toDelayListItem(delay: DelayListRow): DelayListItem {
+  const active = delay.links.filter((link) => link.status !== DelayLinkStatus.REMOVED);
+
+  return {
+    id: delay.id,
+    code: delay.code,
+    taskId: delay.taskId,
+    causeType: delay.causeType,
+    description: delay.description,
+    estimatedDays: delay.estimatedDays,
+    status: delay.status,
+    reportedAt: delay.createdAt.toISOString(),
+    taskName: delay.task.name,
+    projectName: delay.project.name,
+    reportedByName: fullName(delay.reportedBy) ?? "",
+    linkCount: active.length,
+    confirmedLinkCount: active.filter((link) => link.status === DelayLinkStatus.CONFIRMED).length,
+    suggestedLinkCount: active.filter((link) => link.status === DelayLinkStatus.SUGGESTED).length,
+  };
+}
+
+async function canManageDelays(user: { role: Role }) {
+  return user.role === Role.PROJECT_MANAGER && (await hasEffectivePermission(user.role, Permission.DELAY_MANAGE));
+}
+
+async function requireDelayManager(projectId: string) {
+  const user = await requireProjectAccess(projectId, Permission.DELAY_MANAGE);
+
+  if (user.role !== Role.PROJECT_MANAGER) {
+    throw new DomainError("Only the Project Manager reviews delay reports.");
+  }
+
+  return user;
+}
+
+export async function getProjectDelays(projectId: string): Promise<DelayListItem[]> {
+  await requireProjectAccess(projectId, Permission.DELAY_VIEW);
+
+  const delays = await prisma.delayReport.findMany({
+    where: { projectId },
+    select: delayListSelect,
+    orderBy: { createdAt: "desc" },
+  });
+
+  return delays.map(toDelayListItem);
+}
+
+function recordHref(projectId: string, recordType: DelayRecordTypeValue, recordId: string, taskId: string) {
+  switch (recordType) {
+    case "TASK":
+      return `/dashboard/projects/${projectId}/tasks/${recordId}`;
+    case "ASSIGNMENT":
+      return `/dashboard/projects/${projectId}/tasks/${recordId}`;
+    case "SITE_ISSUE":
+      return `/dashboard/projects/${projectId}/reports#issue-${recordId}`;
+    case "INSPECTION":
+      return `/dashboard/projects/${projectId}/tasks/${taskId}#hold-point-inspection`;
+  }
+}
+
+async function linkableRecords(projectId: string, delayedTaskId: string): Promise<LinkableRecord[]> {
+  const [tasks, issues, inspections] = await Promise.all([
+    prisma.task.findMany({
+      where: { projectId, id: { not: delayedTaskId } },
+      select: { id: true, name: true, status: true, progressPercent: true },
+      orderBy: [{ earlyStart: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.siteIssue.findMany({
+      where: { projectId },
+      select: { id: true, code: true, description: true, status: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.inspection.findMany({
+      where: { projectId, result: "FAIL" },
+      select: { id: true, code: true, task: { select: { name: true } } },
+      orderBy: { inspectedAt: "desc" },
+    }),
+  ]);
+
+  return [
+    { key: `ASSIGNMENT:${delayedTaskId}`, label: "Team of the delayed task (supervisor and workers)", group: "Team" as const },
+    ...tasks.map((task) => ({ key: `TASK:${task.id}`, label: `${task.name} (${task.progressPercent}% verified)`, group: "Tasks" as const })),
+    ...issues.map((issue) => ({ key: `SITE_ISSUE:${issue.id}`, label: `${issue.code} · ${issue.description.slice(0, 60)} (${issue.status.toLowerCase()})`, group: "Site issues" as const })),
+    ...inspections.map((inspection) => ({ key: `INSPECTION:${inspection.id}`, label: `${inspection.code} failed · ${inspection.task.name}`, group: "Inspections" as const })),
+  ];
+}
+
+export async function getDelayDetail(projectId: string, delayId: string): Promise<DelayDetail | null> {
+  const user = await requireProjectAccess(projectId, Permission.DELAY_VIEW);
+
+  const delay = await prisma.delayReport.findFirst({
+    where: { id: delayId, projectId },
+    select: {
+      ...delayListSelect,
+      siteIssue: { select: { code: true } },
+      decidedBy: { select: { firstName: true, lastName: true } },
+      decidedAt: true,
+      decisionNote: true,
+      correctiveAction: true,
+      actionOwner: true,
+      actionDueDate: true,
+      resolvedBy: { select: { firstName: true, lastName: true } },
+      resolvedAt: true,
+      resolutionNote: true,
+      links: {
+        select: {
+          id: true,
+          causeType: true,
+          recordType: true,
+          recordId: true,
+          label: true,
+          detail: true,
+          ownerLabel: true,
+          status: true,
+          suggested: true,
+          evidenceSnapshot: true,
+          createdAt: true,
+          addedBy: { select: { firstName: true, lastName: true } },
+          reviewedBy: { select: { firstName: true, lastName: true } },
+          reviewedAt: true,
+          reviewNote: true,
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+
+  if (!delay) {
+    return null;
+  }
+
+  const canManage = await canManageDelays(user);
+
+  const links: DelayLinkView[] = [];
+  for (const link of delay.links) {
+    const now = await evidenceSnapshot(prisma, link.recordType, link.recordId);
+    links.push({
+      id: link.id,
+      causeType: link.causeType,
+      recordType: link.recordType,
+      recordId: link.recordId,
+      label: link.label,
+      detail: link.detail,
+      ownerLabel: link.ownerLabel,
+      status: link.status,
+      suggested: link.suggested,
+      addedByName: fullName(link.addedBy) ?? "",
+      addedAt: link.createdAt.toISOString(),
+      reviewedByName: fullName(link.reviewedBy),
+      reviewedAt: link.reviewedAt?.toISOString() ?? null,
+      reviewNote: link.reviewNote,
+      changes: evidenceChanges((link.evidenceSnapshot ?? {}) as Record<string, unknown>, now),
+      href: recordHref(projectId, link.recordType, link.recordId, delay.taskId),
+    });
+  }
+
+  return {
+    ...toDelayListItem(delay),
+    siteIssueCode: delay.siteIssue?.code ?? null,
+    decidedByName: fullName(delay.decidedBy),
+    decidedAt: delay.decidedAt?.toISOString() ?? null,
+    decisionNote: delay.decisionNote,
+    correctiveAction: delay.correctiveAction,
+    actionOwner: delay.actionOwner,
+    actionDueDate: delay.actionDueDate?.toISOString() ?? null,
+    resolvedByName: fullName(delay.resolvedBy),
+    resolvedAt: delay.resolvedAt?.toISOString() ?? null,
+    resolutionNote: delay.resolutionNote,
+    links,
+    canManage,
+    linkableRecords: canManage ? await linkableRecords(projectId, delay.taskId) : [],
+  };
+}
+
+async function loadDelayForReview(tx: Prisma.TransactionClient, projectId: string, delayId: string) {
+  const delay = await tx.delayReport.findFirst({
+    where: { id: delayId, projectId },
+    select: { id: true, code: true, status: true, taskId: true, links: { select: { id: true, status: true } } },
+  });
+
+  if (!delay) {
+    throw new DomainError("Delay report not found.");
+  }
+
+  return {
+    ...delay,
+    confirmedLinkCount: delay.links.filter((link) => link.status === DelayLinkStatus.CONFIRMED).length,
+  };
+}
+
+export async function reviewDelayLink(projectId: string, input: unknown) {
+  const user = await requireDelayManager(projectId);
+  const data = reviewDelayLinkSchema.parse(input);
+
+  return prisma.$transaction(
+    async (tx) => {
+      const link = await tx.delayCauseLink.findFirst({
+        where: { id: data.linkId, delay: { projectId } },
+        select: { id: true, label: true, status: true, delayId: true },
+      });
+
+      if (!link) {
+        throw new DomainError("Link not found.");
+      }
+
+      const delay = await loadDelayForReview(tx, projectId, link.delayId);
+      const error = linkReviewError(delay.status, link.status, data.decision, data.note, delay.confirmedLinkCount);
+
+      if (error) {
+        throw new DomainError(error, data.decision === "REMOVE" ? "note" : undefined);
+      }
+
+      const status = data.decision === "CONFIRM" ? DelayLinkStatus.CONFIRMED : DelayLinkStatus.REMOVED;
+
+      await tx.delayCauseLink.update({
+        where: { id: link.id },
+        data: { status, reviewedById: user.id, reviewedAt: new Date(), reviewNote: data.note },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: data.decision === "CONFIRM" ? "DELAY_LINK_CONFIRMED" : "DELAY_LINK_REMOVED",
+          entityType: "DelayReport",
+          entityId: delay.id,
+          description: `${data.decision === "CONFIRM" ? "Confirmed" : "Removed"} cause ${link.label} on ${delay.code}.`,
+          metadata: { projectId, linkId: link.id, previousStatus: link.status, newStatus: status, note: data.note },
+        },
+        tx
+      );
+
+      return { status };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+export async function addDelayLink(projectId: string, input: unknown) {
+  const user = await requireDelayManager(projectId);
+  const data = addDelayLinkSchema.parse(input);
+  const [recordType, recordId] = data.recordKey.split(/:(.+)/) as [DelayRecordTypeValue, string];
+
+  return prisma.$transaction(
+    async (tx) => {
+      const delay = await loadDelayForReview(tx, projectId, data.delayId);
+
+      if (delay.status === "DISMISSED" || delay.status === "RESOLVED") {
+        throw new DomainError("This delay is closed, so its links can no longer change.");
+      }
+
+      // The record must belong to this project (SRS: links only to the same project).
+      const label = await projectRecordLabel(tx, projectId, recordType, recordId, delay.taskId);
+
+      if (!label) {
+        throw new DomainError("Select a record from this project.", "recordKey");
+      }
+
+      const existing = await tx.delayCauseLink.findUnique({
+        where: { delayId_recordType_recordId: { delayId: delay.id, recordType, recordId } },
+        select: { id: true },
+      });
+
+      if (existing) {
+        throw new DomainError("This record is already linked to the delay.", "recordKey");
+      }
+
+      const link = await tx.delayCauseLink.create({
+        data: {
+          delayId: delay.id,
+          causeType: data.causeType,
+          recordType,
+          recordId,
+          label: label.label,
+          detail: label.detail,
+          ownerLabel: await ownerLabel(tx, recordType, recordId),
+          // Added by the reviewer, so it is confirmed straight away.
+          status: DelayLinkStatus.CONFIRMED,
+          suggested: false,
+          evidenceSnapshot: (await evidenceSnapshot(tx, recordType, recordId)) ?? {},
+          addedById: user.id,
+          reviewedById: user.id,
+          reviewedAt: new Date(),
+        },
+        select: { id: true },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: "DELAY_LINK_ADDED",
+          entityType: "DelayReport",
+          entityId: delay.id,
+          description: `Linked ${label.label} to ${delay.code}.`,
+          metadata: { projectId, linkId: link.id, recordType, recordId, causeType: data.causeType },
+        },
+        tx
+      );
+
+      return link;
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+async function projectRecordLabel(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+  recordType: DelayRecordTypeValue,
+  recordId: string,
+  delayedTaskId: string
+): Promise<{ label: string; detail: string } | null> {
+  switch (recordType) {
+    case "TASK": {
+      if (recordId === delayedTaskId) return null;
+      const task = await tx.task.findFirst({ where: { id: recordId, projectId }, select: { name: true, progressPercent: true } });
+      return task ? { label: task.name, detail: `${task.progressPercent}% verified when linked` } : null;
+    }
+    case "ASSIGNMENT": {
+      if (recordId !== delayedTaskId) return null;
+      return { label: "Task team", detail: "Supervisor and workers of the delayed task" };
+    }
+    case "SITE_ISSUE": {
+      const issue = await tx.siteIssue.findFirst({ where: { id: recordId, projectId }, select: { code: true, description: true } });
+      return issue ? { label: issue.code, detail: issue.description } : null;
+    }
+    case "INSPECTION": {
+      const inspection = await tx.inspection.findFirst({ where: { id: recordId, projectId }, select: { code: true, result: true } });
+      return inspection ? { label: inspection.code, detail: `Hold-point inspection ${inspection.result.toLowerCase()}` } : null;
+    }
+  }
+}
+
+export async function decideDelay(projectId: string, input: unknown) {
+  const user = await requireDelayManager(projectId);
+  const data = decideDelaySchema.parse(input);
+
+  return prisma.$transaction(
+    async (tx) => {
+      const delay = await loadDelayForReview(tx, projectId, data.delayId);
+      const error = delayDecisionError(delay.status, data.decision, delay.confirmedLinkCount, data.note);
+
+      if (error) {
+        throw new DomainError(error, data.decision === "DISMISS" ? "note" : undefined);
+      }
+
+      const status = data.decision === "CONFIRM" ? DelayStatus.CONFIRMED : DelayStatus.DISMISSED;
+
+      await tx.delayReport.update({
+        where: { id: delay.id },
+        data: { status, decidedById: user.id, decidedAt: new Date(), decisionNote: data.note },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: data.decision === "CONFIRM" ? "DELAY_CONFIRMED" : "DELAY_DISMISSED",
+          entityType: "DelayReport",
+          entityId: delay.id,
+          description: `${data.decision === "CONFIRM" ? "Confirmed" : "Dismissed"} ${delay.code}.`,
+          metadata: { projectId, confirmedLinks: delay.confirmedLinkCount, note: data.note },
+        },
+        tx
+      );
+
+      return { status };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+export async function saveCorrectiveAction(projectId: string, input: unknown) {
+  const user = await requireDelayManager(projectId);
+  const data = correctiveActionSchema.parse(input);
+
+  return prisma.$transaction(async (tx) => {
+    const delay = await loadDelayForReview(tx, projectId, data.delayId);
+    const error = correctiveActionError(delay.status);
+
+    if (error) {
+      throw new DomainError(error);
+    }
+
+    await tx.delayReport.update({
+      where: { id: delay.id },
+      data: { correctiveAction: data.correctiveAction, actionOwner: data.actionOwner, actionDueDate: data.actionDueDate },
+    });
+
+    await createAuditLog(
+      {
+        actorId: user.id,
+        action: "DELAY_ACTION_SAVED",
+        entityType: "DelayReport",
+        entityId: delay.id,
+        description: `Saved the corrective action for ${delay.code}.`,
+        metadata: { projectId, correctiveAction: data.correctiveAction, actionOwner: data.actionOwner, actionDueDate: data.actionDueDate },
+      },
+      tx
+    );
+
+    return { saved: true };
+  });
+}
+
+export async function resolveDelay(projectId: string, input: unknown) {
+  const user = await requireDelayManager(projectId);
+  const data = resolveDelaySchema.parse(input);
+
+  return prisma.$transaction(
+    async (tx) => {
+      const delay = await loadDelayForReview(tx, projectId, data.delayId);
+      const error = resolveDelayError(delay.status, data.note);
+
+      if (error) {
+        throw new DomainError(error, "note");
+      }
+
+      await tx.delayReport.update({
+        where: { id: delay.id },
+        data: { status: DelayStatus.RESOLVED, resolvedById: user.id, resolvedAt: new Date(), resolutionNote: data.note },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: "DELAY_RESOLVED",
+          entityType: "DelayReport",
+          entityId: delay.id,
+          description: `Resolved ${delay.code}.`,
+          metadata: { projectId, note: data.note },
+        },
+        tx
+      );
+
+      return { status: DelayStatus.RESOLVED };
+    },
+    { isolationLevel: "Serializable" }
+  );
 }

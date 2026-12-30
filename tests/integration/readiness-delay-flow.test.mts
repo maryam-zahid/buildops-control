@@ -194,4 +194,89 @@ test("TC-123 site lists: worker sees own delays, supervisor sees delays on super
   assert.deepEqual((await svc.getMyDelayReports()).map((d) => d.code).sort(), ["DL-0001", "DL-0002"]);
 });
 
+test("TC-124 only the project manager can review; supervisor and worker cannot", async () => {
+  const link = await prisma.delayCauseLink.findFirstOrThrow({ where: { delayId: delayIds.walls, recordType: "TASK" } });
+  for (const user of [sup, worker]) {
+    as(user);
+    await assert.rejects(svc.reviewDelayLink(pid, { linkId: link.id, decision: "CONFIRM", note: "" }));
+    await assert.rejects(svc.decideDelay(pid, { delayId: delayIds.walls, decision: "DISMISS", note: "not allowed" }));
+  }
+  as(sup);
+  const detail = await svc.getDelayDetail(pid, delayIds.walls);
+  assert.equal(detail?.canManage, false);
+  assert.deepEqual(detail?.linkableRecords, []);
+  as(worker);
+  await assert.rejects(svc.getDelayDetail(pid, delayIds.walls));
+});
+
+test("TC-125 PM confirms one cause, removes another with a note, links an extra record", async () => {
+  as(pm);
+  const links = await prisma.delayCauseLink.findMany({ where: { delayId: delayIds.walls } });
+  const taskLink = links.find((l) => l.recordType === "TASK")!;
+  const issueLink = links.find((l) => l.recordType === "SITE_ISSUE")!;
+  await assert.rejects(svc.decideDelay(pid, { delayId: delayIds.walls, decision: "CONFIRM", note: "" }), /at least one cause/);
+  await svc.reviewDelayLink(pid, { linkId: issueLink.id, decision: "CONFIRM", note: "" });
+  await assert.rejects(svc.reviewDelayLink(pid, { linkId: taskLink.id, decision: "REMOVE", note: "" }), /why the link is removed/);
+  await svc.reviewDelayLink(pid, { linkId: taskLink.id, decision: "REMOVE", note: "Pour finished on time" });
+
+  const detail = await svc.getDelayDetail(pid, delayIds.walls);
+  assert.ok(detail?.canManage);
+  const steelKey = `TASK:${ids.steel}`;
+  assert.ok(detail?.linkableRecords.some((r) => r.key === steelKey));
+  assert.ok(!detail?.linkableRecords.some((r) => r.key === `TASK:${ids.walls}`)); // not the delayed task itself
+  await svc.addDelayLink(pid, { delayId: delayIds.walls, recordKey: steelKey, causeType: "FAILED_INSPECTION" });
+  await assert.rejects(svc.addDelayLink(pid, { delayId: delayIds.walls, recordKey: steelKey, causeType: "OTHER" }), /already linked/);
+  const otherProject = await prisma.project.create({ data: { name: "Other", type: "RESIDENTIAL", location: "x", floors: 1, coveredArea: 1, startDate: new Date(), endDate: new Date(Date.now() + 864e5), createdById: admin.id } });
+  const otherPhase = await prisma.projectPhase.create({ data: { projectId: otherProject.id, name: "P", sortOrder: 1 } });
+  const foreign = await prisma.task.create({ data: { projectId: otherProject.id, phaseId: otherPhase.id, name: "Foreign", durationDays: 1, plannedEffort: 1 } });
+  await assert.rejects(svc.addDelayLink(pid, { delayId: delayIds.walls, recordKey: `TASK:${foreign.id}`, causeType: "OTHER" }), /from this project/);
+
+  const after = await svc.getDelayDetail(pid, delayIds.walls);
+  assert.deepEqual(after?.links.map((l) => [l.recordType, l.status, l.suggested]).sort(), [["SITE_ISSUE", "CONFIRMED", true], ["TASK", "CONFIRMED", false], ["TASK", "REMOVED", true]].sort());
+  assert.equal(after?.links.find((l) => l.status === "REMOVED")?.reviewNote, "Pour finished on time");
+});
+
+test("TC-126 evidence changes: the linked record's state now versus when it was linked", async () => {
+  as(sup);
+  const issue = await prisma.siteIssue.findFirstOrThrow({ where: { taskId: ids.walls } });
+  await svc.resolveSiteIssue({ issueId: issue.id, resolutionNote: "Bricks delivered today" });
+  as(pm);
+  const detail = await svc.getDelayDetail(pid, delayIds.walls);
+  const issueLink = detail?.links.find((l) => l.recordType === "SITE_ISSUE");
+  assert.deepEqual(issueLink?.changes, [{ field: "status", before: "OPEN", after: "RESOLVED" }]);
+  const steelLink = detail?.links.find((l) => l.recordType === "TASK" && l.status === "CONFIRMED");
+  assert.deepEqual(steelLink?.changes, []);
+  assert.equal(steelLink?.href, `/dashboard/projects/${pid}/tasks/${ids.steel}`);
+});
+
+test("TC-127 confirm, corrective action, keep one cause, resolve; closed delays are locked", async () => {
+  as(pm);
+  await svc.decideDelay(pid, { delayId: delayIds.walls, decision: "CONFIRM", note: "" });
+  await assert.rejects(svc.decideDelay(pid, { delayId: delayIds.walls, decision: "DISMISS", note: "change mind" }), /already been decided/);
+  await svc.saveCorrectiveAction(pid, { delayId: delayIds.walls, correctiveAction: "Order bricks from a second supplier", actionOwner: "Procurement: Ali", actionDueDate: "2027-01-10" });
+  const confirmed = (await prisma.delayCauseLink.findMany({ where: { delayId: delayIds.walls, status: "CONFIRMED" } }));
+  await svc.reviewDelayLink(pid, { linkId: confirmed[0].id, decision: "REMOVE", note: "Not the real cause" });
+  await assert.rejects(svc.reviewDelayLink(pid, { linkId: confirmed[1].id, decision: "REMOVE", note: "Not the real cause" }), /at least one confirmed cause/);
+  await assert.rejects(svc.resolveDelay(pid, { delayId: delayIds.walls, note: "" }), /how the delay was resolved/);
+  await svc.resolveDelay(pid, { delayId: delayIds.walls, note: "Bricks arrived, masons back" });
+  await assert.rejects(svc.saveCorrectiveAction(pid, { delayId: delayIds.walls, correctiveAction: "Too late now", actionOwner: "", actionDueDate: "" }), /closed/);
+  const delay = await prisma.delayReport.findUniqueOrThrow({ where: { id: delayIds.walls } });
+  assert.equal(delay.status, "RESOLVED");
+  assert.equal(delay.actionOwner, "Procurement: Ali");
+  const actions = (await prisma.auditLog.findMany({ where: { entityId: delayIds.walls }, select: { action: true } })).map((a) => a.action);
+  for (const action of ["DELAY_REPORTED", "DELAY_LINK_CONFIRMED", "DELAY_LINK_REMOVED", "DELAY_LINK_ADDED", "DELAY_CONFIRMED", "DELAY_ACTION_SAVED", "DELAY_RESOLVED"]) {
+    assert.ok(actions.includes(action), action);
+  }
+});
+
+test("TC-128 dismiss needs a note; the register lists every delay with its state", async () => {
+  as(pm);
+  await assert.rejects(svc.decideDelay(pid, { delayId: delayIds.tank, decision: "DISMISS", note: "" }), /why the delay is dismissed/);
+  await svc.decideDelay(pid, { delayId: delayIds.tank, decision: "DISMISS", note: "Plumber came the next day" });
+  const list = await svc.getProjectDelays(pid);
+  assert.deepEqual(list.map((d) => [d.code, d.status]).sort(), [["DL-0001", "RESOLVED"], ["DL-0002", "DISMISSED"]]);
+  as(sup);
+  assert.equal((await svc.getProjectDelays(pid)).length, 2);
+});
+
 test.after(async () => { await prisma.$disconnect(); });

@@ -12,10 +12,11 @@ import FormMessage from "@/components/ui/form-message";
 import StatusText from "@/components/ui/status-text";
 
 import { formatDate } from "@/constants/project";
+import { delayStatusColors, delayStatusLabels } from "@/constants/delay";
 import { delayCauseLabels, delayCauseTypes, type DelayCauseTypeValue } from "@/lib/delay-rules";
 
 import type { ActionState } from "@/types/action.types";
-import type { DelayReportTaskOption, DelayStatusValue, MyDelayReportItem } from "@/types/delay.types";
+import type { DelayReportTaskOption, MyDelayReportItem } from "@/types/delay.types";
 
 /* ========================================
    REPORT DELAY (Module 9, LIVE) — worker and site supervisor
@@ -25,20 +26,6 @@ import type { DelayReportTaskOption, DelayStatusValue, MyDelayReportItem } from 
 ======================================== */
 
 const initialState: ActionState = { success: false, message: "" };
-
-export const delayStatusLabels: Record<DelayStatusValue, string> = {
-  REPORTED: "Reported",
-  CONFIRMED: "Confirmed",
-  DISMISSED: "Dismissed",
-  RESOLVED: "Resolved",
-};
-
-export const delayStatusColors: Record<DelayStatusValue, string> = {
-  REPORTED: "text-warning",
-  CONFIRMED: "text-danger",
-  DISMISSED: "text-muted",
-  RESOLVED: "text-success",
-};
 
 export function DelayReportForm({ tasks }: { tasks: DelayReportTaskOption[] }) {
   const [state, formAction, pending] = useActionState(reportDelayAction, initialState);

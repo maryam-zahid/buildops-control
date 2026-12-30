@@ -63,3 +63,48 @@ test("delay codes and labels", () => {
   assert.equal(delayCauseTypes.length, 11);
   for (const type of delayCauseTypes) assert.ok(delayCauseLabels[type]);
 });
+
+import {
+  linkReviewError,
+  delayDecisionError,
+  resolveDelayError,
+  correctiveActionError,
+  evidenceChanges,
+} from "../src/lib/delay-rules.ts";
+
+test("link review: confirm suggested, remove with a note, keep one cause on confirmed delays", () => {
+  assert.equal(linkReviewError("REPORTED", "SUGGESTED", "CONFIRM", null, 0), null);
+  assert.match(linkReviewError("REPORTED", "CONFIRMED", "CONFIRM", null, 1), /Only a suggested/);
+  assert.match(linkReviewError("REPORTED", "SUGGESTED", "REMOVE", "", 0), /why the link is removed/);
+  assert.equal(linkReviewError("REPORTED", "SUGGESTED", "REMOVE", "Not related", 0), null);
+  assert.match(linkReviewError("CONFIRMED", "CONFIRMED", "REMOVE", "Wrong record", 1), /at least one confirmed cause/);
+  assert.equal(linkReviewError("CONFIRMED", "CONFIRMED", "REMOVE", "Wrong record", 2), null);
+  assert.match(linkReviewError("RESOLVED", "SUGGESTED", "CONFIRM", null, 0), /closed/);
+  assert.match(linkReviewError("REPORTED", "REMOVED", "REMOVE", "again", 0), /already removed/);
+});
+
+test("delay decision: confirm needs a confirmed link, dismiss needs a note, only once", () => {
+  assert.match(delayDecisionError("REPORTED", "CONFIRM", 0, null), /at least one cause/);
+  assert.equal(delayDecisionError("REPORTED", "CONFIRM", 1, null), null);
+  assert.match(delayDecisionError("REPORTED", "DISMISS", 0, "no"), /why the delay is dismissed/);
+  assert.equal(delayDecisionError("REPORTED", "DISMISS", 0, "Duplicate of DL-0001"), null);
+  assert.match(delayDecisionError("CONFIRMED", "DISMISS", 1, "late change"), /already been decided/);
+});
+
+test("resolve and corrective action rules", () => {
+  assert.match(resolveDelayError("REPORTED", "done done"), /Only a confirmed/);
+  assert.match(resolveDelayError("CONFIRMED", ""), /how the delay was resolved/);
+  assert.equal(resolveDelayError("CONFIRMED", "Bricks delivered"), null);
+  assert.equal(correctiveActionError("REPORTED"), null);
+  assert.equal(correctiveActionError("CONFIRMED"), null);
+  assert.notEqual(correctiveActionError("RESOLVED"), null);
+});
+
+test("evidence changes compare the snapshot with the record now", () => {
+  assert.deepEqual(evidenceChanges({ status: "NOT_STARTED", progressPercent: 0 }, { status: "IN_PROGRESS", progressPercent: 40 }), [
+    { field: "status", before: "NOT_STARTED", after: "IN_PROGRESS" },
+    { field: "progressPercent", before: "0", after: "40" },
+  ]);
+  assert.deepEqual(evidenceChanges({ status: "OPEN" }, { status: "OPEN" }), []);
+  assert.deepEqual(evidenceChanges({ status: "OPEN" }, null), [{ field: "record", before: "present", after: "no longer found" }]);
+});
