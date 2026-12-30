@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  evaluateTaskReadiness,
+  combineStatus,
+  isInLookAhead,
+  READINESS_LOOK_AHEAD_DAYS,
+} from "../src/lib/readiness-engine.ts";
+
+const pred = (extra = {}) => ({
+  id: "p1", name: "Footing steel", status: "COMPLETED", progressPercent: 100,
+  requiresHoldPoint: false, lastInspectionResult: null, forecastFinish: 8, ...extra,
+});
+
+const input = (task = {}, rest = {}) => ({
+  task: {
+    id: "t1", name: "Foundation pour", status: "NOT_STARTED", plannedStart: 10,
+    supervisorName: "Usman", activeWorkerCount: 2, drawingReference: null, lastInspection: null, ...task,
+  },
+  predecessors: [pred()],
+  openIssues: [],
+  todayOffset: 5,
+  ...rest,
+});
+
+const check = (result, key) => result.checks.find((item) => item.key === key);
+
+test("all evaluated checks pass -> READY; demo-module checks are shown as not evaluated", () => {
+  const result = evaluateTaskReadiness(input());
+  assert.equal(result.status, "READY");
+  assert.equal(result.checks.length, 6);
+  assert.deepEqual(result.checks.map((item) => item.key), ["PREDECESSORS", "MATERIALS", "ASSIGNMENT", "DRAWING", "INSPECTION", "RFI"]);
+  assert.equal(check(result, "MATERIALS").state, "NOT_EVALUATED");
+  assert.equal(check(result, "RFI").state, "NOT_EVALUATED");
+  // No drawing reference: not applicable, passes.
+  assert.equal(check(result, "DRAWING").state, "OK");
+});
+
+test("drawing reference without the live drawing module is not evaluated and does not change status", () => {
+  const result = evaluateTaskReadiness(input({ drawingReference: "S-03" }));
+  assert.equal(check(result, "DRAWING").state, "NOT_EVALUATED");
+  assert.match(check(result, "DRAWING").detail, /S-03/);
+  assert.equal(result.status, "READY");
+});
+
+test("unfinished predecessor blocks and names the responsible task", () => {
+  const result = evaluateTaskReadiness(input({}, { predecessors: [pred({ status: "IN_PROGRESS", progressPercent: 60, forecastFinish: 9 })] }));
+  assert.equal(result.status, "BLOCKED");
+  const c = check(result, "PREDECESSORS");
+  assert.equal(c.state, "BLOCKED");
+  assert.equal(c.evidence[0].id, "p1");
+  assert.match(c.detail, /Footing steel \(60% verified\)/);
+  assert.equal(result.summary, c.detail);
+});
+
+test("predecessor at 100% awaiting or failing its hold-point inspection still blocks", () => {
+  const awaiting = evaluateTaskReadiness(input({}, { predecessors: [pred({ status: "AWAITING_INSPECTION", requiresHoldPoint: true })] }));
+  assert.equal(awaiting.status, "BLOCKED");
+  assert.match(check(awaiting, "PREDECESSORS").detail, /waiting for hold-point inspection/);
+
+  const failed = evaluateTaskReadiness(input({}, { predecessors: [pred({ status: "IN_PROGRESS", requiresHoldPoint: true, lastInspectionResult: "FAIL" })] }));
+  assert.match(check(failed, "PREDECESSORS").detail, /inspection failed/);
+});
+
+test("assignment: nobody blocks; one side missing is a risk", () => {
+  assert.equal(check(evaluateTaskReadiness(input({ supervisorName: null, activeWorkerCount: 0 })), "ASSIGNMENT").state, "BLOCKED");
+  const noWorkers = evaluateTaskReadiness(input({ activeWorkerCount: 0 }));
+  assert.equal(check(noWorkers, "ASSIGNMENT").state, "RISK");
+  assert.equal(noWorkers.status, "AT_RISK");
+  assert.equal(check(evaluateTaskReadiness(input({ supervisorName: null })), "ASSIGNMENT").state, "RISK");
+});
+
+test("a failed hold-point inspection on the task itself blocks", () => {
+  const result = evaluateTaskReadiness(input({ status: "IN_PROGRESS", lastInspection: { id: "i1", code: "INS-0001", result: "FAIL", failureReason: "Cover blocks missing" } }));
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(check(result, "INSPECTION").evidence[0].label, "INS-0001");
+  assert.match(check(result, "INSPECTION").detail, /Cover blocks missing/);
+});
+
+test("warnings: open site issue, passed start, late predecessor forecast, missing schedule", () => {
+  const issue = { id: "s1", code: "ISS-0002", type: "EQUIPMENT_BREAKDOWN", description: "Mixer stopped", estimatedDelayDays: 2 };
+  const withIssue = evaluateTaskReadiness(input({}, { openIssues: [issue] }));
+  assert.equal(withIssue.status, "AT_RISK");
+  assert.equal(withIssue.warnings[0].evidence[0].label, "ISS-0002");
+
+  const late = evaluateTaskReadiness(input({ plannedStart: 3 }, { todayOffset: 6 }));
+  assert.equal(late.warnings.find((w) => w.key === "START_PASSED").detail, "The planned start was 3 days ago and no work has been verified yet.");
+
+  // Predecessor unfinished and forecast 4 days after this task's start: blocked + explained.
+  const forecast = evaluateTaskReadiness(input({}, { predecessors: [pred({ status: "IN_PROGRESS", progressPercent: 50, forecastFinish: 14 })] }));
+  assert.equal(forecast.status, "BLOCKED");
+  assert.match(forecast.warnings.find((w) => w.key === "PREDECESSOR_FORECAST").detail, /4 days after/);
+
+  const noSchedule = evaluateTaskReadiness(input({ plannedStart: null }));
+  assert.equal(noSchedule.status, "AT_RISK");
+  assert.equal(noSchedule.warnings[0].key, "NO_SCHEDULE");
+});
+
+test("combineStatus: blocked beats risk beats ready", () => {
+  const c = (state) => ({ key: "PREDECESSORS", label: "", state, detail: "", evidence: [] });
+  assert.equal(combineStatus([c("OK"), c("NOT_EVALUATED")], []), "READY");
+  assert.equal(combineStatus([c("OK"), c("RISK")], []), "AT_RISK");
+  assert.equal(combineStatus([c("RISK"), c("BLOCKED")], []), "BLOCKED");
+  assert.equal(combineStatus([c("OK")], [{ key: "SITE_ISSUE", detail: "", evidence: [] }]), "AT_RISK");
+});
+
+test("look-ahead window: started tasks always, not-started within 14 days, completed never", () => {
+  assert.equal(READINESS_LOOK_AHEAD_DAYS, 14);
+  assert.equal(isInLookAhead("IN_PROGRESS", 100, 0), true);
+  assert.equal(isInLookAhead("NOT_STARTED", 14, 0), true);
+  assert.equal(isInLookAhead("NOT_STARTED", 15, 0), false);
+  assert.equal(isInLookAhead("NOT_STARTED", null, 0), true);
+  assert.equal(isInLookAhead("COMPLETED", 0, 0), false);
+});
