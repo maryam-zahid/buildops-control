@@ -109,6 +109,7 @@ const permissionLabels: Record<
   QUALITY_VIEW: "View Inspections, Defects and RFIs",
   READINESS_VIEW: "View Task Readiness",
   DELAY_VIEW: "View Delay Reports",
+  DELAY_MANAGE: "Review and Resolve Delays",
   APPROVAL_VIEW: "View Approvals Inbox",
 };
 

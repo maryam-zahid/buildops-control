@@ -43,17 +43,17 @@ Routes are relative to `/dashboard`.
 | P2 | M2 | Projects | Admin, PM, members | `/projects` | Live | Search, filter |
 | P3 | M2 | Project Setup | Admin, PM | `/projects/create`, `/[id]/edit` | Live | Validated form |
 | P4 | M2/M7 | Client Requirements | PM edits; members view | `/projects/[id]/requirements` | Live | Revisions |
-| P5 | M2 | WBS & Task List | PM, members | `/projects/[id]/tasks` | Live + demo | Readiness column (DEMO) |
-| P6 | M2 | Task Details | PM, Supervisor, Admin | `/projects/[id]/tasks/[taskId]` | Live + demo | Tabs: Overview, Dependencies, Team, Progress (live); Materials, Equipment, Drawing, Quality, Readiness (demo) |
+| P5 | M2 | WBS & Task List | PM, members | `/projects/[id]/tasks` | **Live** | Readiness column from the live engine (first reason on hover) |
+| P6 | M2 | Task Details | PM, Supervisor, Admin | `/projects/[id]/tasks/[taskId]` | Live + demo | Tabs: Overview (with hold-point inspection), Dependencies, Team, Progress, **Readiness** (live); Materials, Equipment, Drawing, Quality (demo) |
 | P7 | M2 | Gantt Chart | PM, members | `/projects/[id]/schedule` | Live | **Week / Month zoom** |
 | P8 | M3 | Progress Dashboard | PM, Admin, Client | `/projects/[id]/progress` | Live + demo | Zone grid and phase → task drill-down (live, grouped in the browser); confirmed delays (demo) |
 | P9 | M4/M5/M7 | Approvals | PM decides; Admin views | `/approvals` | Demo | Tabs MR / matched invoices / budget changes / drawings; approve, reject with required reason |
 | S1 | Cross | Supervisor Dashboard | Supervisor | `/` | Live + demo | Due inspections, open RFIs, alerts |
-| S2 | M3 | Supervised Tasks | Supervisor | `/site/tasks` | Live + demo | Readiness column |
+| S2 | M3 | Supervised Tasks | Supervisor | `/site/tasks` | **Live** | Live readiness badge; Record Inspection action |
 | S3 | M3 | Verification | Supervisor | `/site/verification…` | Live | Verify, correct, reject, request evidence |
 | S4 | M3 | Daily Site Report | Supervisor | `/site/daily-reports` | Live + demo | "Received today" panel, Report Issue link; form unchanged |
 | S5 | M3/M9 | Issue / Delay Report | Supervisor | `/site/issues` | **Live** | Saved in `SiteIssue`; supervisor resolves issues on supervised tasks |
-| W1 | M3 | My Tasks | Worker | `/site/my-tasks` | Live + demo | Readiness badge |
+| W1 | M3 | My Tasks | Worker | `/site/my-tasks` | **Live** | Live readiness badge for own tasks |
 | W2 | M3 | Submit Progress | Worker | `/site/my-tasks/[taskId]/submit` | Live | Up to 3 photos (D6) |
 | W3 | M3 | My Submissions | Worker | `/site/submissions` | Live | Filter, resubmit evidence |
 | W4 | M3/M9 | Issue Report | Worker | `/site/issues` | **Live** | Worker reports on assigned tasks; sees own issues |
@@ -70,16 +70,16 @@ Routes are relative to `/dashboard`.
 | AR2 | M7 | Requirements (view) | Architect | `/projects/[id]/requirements` | Live | Read-only presentation, dashboard link, Open Drawings |
 | AR3 | M7 | Drawings | Architect adds; PM, Client, members view | `/projects/[id]/drawings` | Demo | Discipline/status filters, add drawing |
 | AR4 | M7 | Drawing Detail & Review | Architect, PM, Client | `/projects/[id]/drawings/[drawingId]` | Demo | Preview, versions, PM + Client approval, upload version, approve / request changes, revision history, linked tasks |
-| CL1 | M3/M9 | Client Progress | Client | `/`, `/projects/[id]/progress` | Live + demo | Confirmed delays summary |
+| CL1 | M3/M9 | Client Progress | Client | `/`, `/projects/[id]/progress` | **Live** | Confirmed delays summary: cause and project impact, no internal links or owners |
 | CL2 | M7 | Client Drawing Approval | Client | same as AR4 | Demo | Approve / request changes only; mobile layout |
 | CL3 | M5 | Client Invoices & Payments | Client | `/projects/[id]/invoices` | Demo | Read-only list and status |
 | Q1 | M6 | Inspection Checklist | Supervisor | `/projects/[id]/inspections`, `/new` | Demo | Fixed checklist OK / Not OK, auto PASS/FAIL, defects on FAIL, photos (not uploaded) |
 | Q2 | M6 | Defects & Re-inspection | Supervisor, PM | `/projects/[id]/inspections/defects` | Demo | Age, re-inspect opens Q1; PASS resolves defects |
 | Q3 | M6 | RFIs | Supervisor/PM raise; Architect/PM answer | `/projects/[id]/rfis`, `/new` | Demo | Status and blocking filters, raise form |
 | Q4 | M6 | RFI Detail | Same | `/projects/[id]/rfis/[rfiId]` | Demo | Answer, close, follow-up; RAISED → ANSWERED → CLOSED |
-| E1 | M8 | Readiness Board | PM, Supervisor | `/projects/[id]/readiness` | Demo | READY / AT_RISK / BLOCKED columns, filters, six-check dialog, links to the responsible record |
-| E2 | M9 | Delay Reports | PM | `/projects/[id]/delays` | Demo | Status filter |
-| E3 | M9 | Delay Chain | PM | `/projects/[id]/delays/[delayId]` | Demo | Confirm/remove suggested links, add link, chain diagram, confirm/dismiss, legal note |
+| E1 | M8 | Readiness Board | PM, Supervisor, Admin | `/projects/[id]/readiness` | **Live (hybrid)** + demo section | Live board: counts (blocked, at risk, live checks passed, fully ready, unevaluated checks), 14-day look-ahead, status filter, six checks with evidence links; materials, blocking RFI and referenced drawings "Not evaluated", no predecessors / no drawing reference "Not applicable"; READY with unevaluated checks shown as "Live checks passed · N not evaluated"; the earlier demo board stays in a collapsible DEMO section |
+| E2 | M9 | Delay Reports | PM, Supervisor, Admin | `/projects/[id]/delays` | **Live** | Register with review counts and confirmed / suggested cause counts |
+| E3 | M9 | Delay Chain | PM (review); Supervisor, Admin (read) | `/projects/[id]/delays/[delayId]` | **Live** | Confirm / remove links (note), add project records, evidence changes, confirm / dismiss, corrective action, resolve, schedule impact and affected successors, legal note |
 | K1 | M5 | BOQ & Baseline | PM; others view | `/projects/[id]/boq` | Demo | (earlier group) |
 | K2 | M5 | Budget Change Request | Supervisor, PM | `/projects/[id]/budget-changes` | Demo | (earlier group); also decided from P9 |
 | K3 | M5 | Supplier Invoices & Three-Way Match | Procurement; PM approves in P9 | `/finance/supplier-invoices`, `/new`, `/[invoiceId]` | Demo | Match badge, record form with live match, per-line match view, void with reason |
@@ -172,8 +172,8 @@ Each demo module can later be replaced by a Prisma-backed service that returns t
 | M5 CostTrace | BOQ, BOQItem, RateAnalysisLine, BudgetChange, SupplierInvoice, InvoiceItem, Payment, CostEntry (D5), ClientInvoice, ClientPayment | Lock and version BOQ, budget change approval, three-way match on insert, approval gate (MATCHED only), payment records, report queries | `demo/boq.ts`, `demo/cost-state.ts`, invoice and payment parts of `demo/procurement.ts`, `demo/cost-reports.ts`, cost and billing parts of `demo/project-records.ts` |
 | M7 Drawings | Drawing, DrawingVersion (+ file storage) | Upload with storage, dual approval, current version | Drawing parts of `demo/project-records.ts` |
 | M6 Quality | Inspection (**exists**, live for hold points), InspectionItem, Defect, RFI | Add checklist purposes/types and child tables to the existing `Inspection` model; defect resolution, RFI transitions | Quality and RFI parts of `demo/project-records.ts` |
-| M8 Readiness | Task readiness fields or a view | Same six checks as `demo/readiness.ts` against real tables | `demo/readiness.ts`, `demo/tasks.ts` |
-| M9 Delays | DelayReport, DelayLink (SiteIssue is live since the Module 2/3 completion) | Suggested links from POs, RFIs, equipment and predecessors | delay parts of `demo/project-records.ts` |
+| M8 Readiness | None (calculated live) | **Done for live data.** When Modules 4, 6 and 7 go live, replace the three "not evaluated" checks in `lib/readiness-engine.ts` with real rules | `demo/readiness.ts` (demo section only) |
+| M9 Delays | **Done:** DelayReport, DelayCauseLink | Add PO, MR, drawing and RFI record types to `DelayRecordType` when those modules go live | — |
 | M10 Notifications | Notification | Events from the workflows above | `demo/notifications.ts` |
 
 The pure rule files (`lib/stock.ts`, `lib/boq.ts`, `lib/purchasing.ts`, `lib/project-rules.ts`) are framework-free and already tested, so the services can reuse them as they are.
@@ -214,3 +214,36 @@ Module 6 will add more purposes or a type column and child tables (`InspectionIt
 | `npm test` (pure rules) | 71 tests pass |
 | `npm run test:integration` (real services + PostgreSQL `*_test` database) | 12 scenarios pass |
 | `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
+
+## Modules 8 and 9: Readiness and Delay Traceability (feature/readiness-delay-traceability)
+
+Base: `48831bf` (origin/feature/module-2-3-completion). Hybrid approach: everything that has live data is
+live; checks and causes that need Modules 4, 6 or 7 are shown as "not evaluated" and never change a result.
+
+| Area | Live now | Still demo |
+|---|---|---|
+| Readiness checks | Predecessors (incl. hold point), assignment (supervisor or workers, SRS option a), failed hold-point inspection; warnings for open site issues, passed start, predecessor forecast, critical task with a predecessor behind plan, missing schedule. Look-ahead: not started and starting within 14 days | Materials, blocking RFI and referenced-drawing approval (shown as "Not evaluated" and counted) |
+| Readiness labels | Status rules unchanged; every badge and card shows the unevaluated count: "Blocked · N not evaluated", "At risk · N not evaluated", "Live checks passed · N not evaluated"; plain "Ready" only with nothing unevaluated and no warning. "Not applicable" (no predecessors, no drawing reference) is not counted | — |
+| Readiness screens | Board (E1), Task Details tab, badges on task list / My Tasks / Supervised Tasks, project overview counts, PM and supervisor dashboard widgets | Demo board section on E1 |
+| Delay reporting | Worker on assigned tasks, supervisor and PM on any task of their project; readiness-suggested causes, related site issue, optional photos; PM gets suggestions for blocked tasks past their planned start | — |
+| Delay review | PM confirms / removes / adds links (supervisor links wait as suggestions), evidence changes, confirm / dismiss, corrective action, resolve; summary by cause type with total impact | — |
+| Delay impact | CPM re-run: float absorbed, project days lost, affected successors; recorded at confirmation; client summary on Progress and the client dashboard | — |
+| Notifications on readiness or delay changes | — | Module 10 (demo) |
+
+Migrations (in order): `20261230150000_add_delay_reports`, `20261230160000_add_delay_review`,
+`20261230170000_add_delay_impact`, `20261230180000_add_delay_photos`. No change to readiness tables: readiness is calculated on every request.
+
+New permission: `DELAY_MANAGE` (Project Manager). `DELAY_VIEW` is now also given to Site Supervisors.
+
+### Automated checks (this branch)
+
+| Check | Result |
+|---|---|
+| `npm test` | 106 tests pass |
+| `npm run test:integration` (PostgreSQL `*_test` database) | 39 scenarios pass (12 hold point / site issues + 27 readiness and delays) |
+| `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
+
+**Full readiness verification as defined in SRS 6.8 is pending live integration** of Modules 4 (materials),
+6 (RFIs) and 7 (drawing approval). Until then readiness results cover the live checks only and say so on screen.
+
+Manual browser tests TC-114 to TC-143 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.

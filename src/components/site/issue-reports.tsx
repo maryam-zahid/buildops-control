@@ -291,7 +291,7 @@ export function IssueList({
       ) : (
         <div className="grid grid-cols-1 gap-4 desktop:grid-cols-2">
           {filtered.map((issue) => (
-            <Card key={issue.id} className="space-y-3">
+            <Card key={issue.id} id={`issue-${issue.id}`} className="scroll-mt-24 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-semibold">

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import Button, { LinkButton } from "@/components/ui/button";
 import Card from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
-import LiveTaskReadiness from "@/components/readiness/live-task-readiness";
+import LiveTaskReadiness, { type ReadinessBadgeData } from "@/components/readiness/live-task-readiness";
 import ProgressBar from "@/components/ui/progress-bar";
 import StatusText from "@/components/ui/status-text";
 
@@ -24,6 +24,8 @@ import type { PhaseWithTasks, TaskListItem } from "@/types/task.types";
 type TaskPlanProps = {
   projectId: string;
   phases: PhaseWithTasks[];
+  /* Live readiness per task id (Module 8). */
+  readiness?: Record<string, ReadinessBadgeData>;
 };
 
 function CriticalMark({ task }: { task: TaskListItem }) {
@@ -38,7 +40,7 @@ function CriticalMark({ task }: { task: TaskListItem }) {
   return <span className="text-xs font-semibold text-danger">Critical</span>;
 }
 
-export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
+export default function TaskPlan({ projectId, phases, readiness = {} }: TaskPlanProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<TaskStatus | "ALL">("ALL");
   const [criticalOnly, setCriticalOnly] = useState(false);
@@ -196,7 +198,7 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                       <div className="col-span-2">
                         <dt className="app-description">Readiness</dt>
                         <dd>
-                          <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                          <LiveTaskReadiness status={task.status} readiness={readiness[task.id]} />
                         </dd>
                       </div>
                     </dl>
@@ -249,7 +251,7 @@ export default function TaskPlan({ projectId, phases }: TaskPlanProps) {
                           <td className="p-3">{task.supervisorName ?? "Not assigned"}</td>
                           <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
                           <td className="p-3">
-                            <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                            <LiveTaskReadiness status={task.status} readiness={readiness[task.id]} />
                           </td>
                           <td className="p-3">
                             <StatusText label={taskStatusLabels[task.status]} colorClass={taskStatusColors[task.status]} />

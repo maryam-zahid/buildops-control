@@ -5,6 +5,7 @@ import { Role } from "@/generated/prisma/enums";
 import { requirePagePermission } from "@/lib/permissions";
 import { Permission } from "@/constants/permissions";
 import { getSupervisedTasks } from "@/services/verification.service";
+import { getMyTaskReadinessBadges } from "@/services/readiness.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -29,7 +30,7 @@ async function SupervisedTasksContent() {
     );
   }
 
-  const tasks = await getSupervisedTasks();
+  const [tasks, readiness] = await Promise.all([getSupervisedTasks(), getMyTaskReadinessBadges()]);
 
   return (
     <div className="space-y-6 desktop:space-y-8">
@@ -75,6 +76,7 @@ async function SupervisedTasksContent() {
       ) : (
         <SiteTaskList
           tasks={tasks}
+          readiness={readiness}
           action={(task) =>
             task.status === "AWAITING_INSPECTION"
               ? {

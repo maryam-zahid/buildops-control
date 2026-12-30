@@ -4,6 +4,7 @@ import { requirePageProjectAccess } from "@/lib/project-access";
 import { getEffectivePermissions } from "@/lib/permission-resolver";
 import { Permission } from "@/constants/permissions";
 import { getProjectPlan } from "@/services/tasks.service";
+import { getTaskListReadiness } from "@/services/readiness.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -22,9 +23,10 @@ async function TasksContent({ params }: TasksPageProps) {
 
   const user = await requirePageProjectAccess(projectId, Permission.TASK_VIEW);
 
-  const [phases, permissions] = await Promise.all([
+  const [phases, permissions, readiness] = await Promise.all([
     getProjectPlan(projectId),
     getEffectivePermissions(user.role),
+    getTaskListReadiness(projectId),
   ]);
 
   const canManage = permissions.includes(Permission.TASK_MANAGE);
@@ -69,7 +71,7 @@ async function TasksContent({ params }: TasksPageProps) {
 
       {canManage && <PhaseForm projectId={projectId} />}
 
-      <TaskPlan projectId={projectId} phases={phases} />
+      <TaskPlan projectId={projectId} phases={phases} readiness={readiness} />
     </div>
   );
 }

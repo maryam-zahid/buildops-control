@@ -6,13 +6,11 @@ import Link from "next/link";
 import { LinkButton } from "@/components/ui/button";
 import Card, { CardHeader } from "@/components/ui/card";
 import StatGrid from "@/components/ui/stat-grid";
-import StatusText from "@/components/ui/status-text";
 import DemoDataNotice from "@/components/demo/demo-data-notice";
 import {
   useCostDemo,
   useProcurementDemo,
   useProjectRecordsDemo,
-  useReadinessDemo,
 } from "@/components/demo/demo-project-data-provider";
 
 import { daysBetween } from "@/lib/dates";
@@ -21,8 +19,8 @@ import { formatPKR, formatPKRMillions } from "@/constants/format";
 import { formatDate } from "@/constants/project";
 import { costHeadline } from "@/demo/cost-reports";
 import { invoiceSummaries, openPurchaseOrders } from "@/demo/procurement";
-import { clientPaid, delayStatusColors, drawingSummary, inspectionTypeLabels, openDefects } from "@/demo/project-records";
-import { dueInspections, readinessColors, readinessLabels } from "@/demo/readiness";
+import { clientPaid, drawingSummary, inspectionTypeLabels, openDefects } from "@/demo/project-records";
+import { dueInspections } from "@/demo/readiness";
 import { getDemoTask } from "@/demo/tasks";
 
 import type { ProjectOption } from "@/lib/procurement-projects";
@@ -89,8 +87,7 @@ function List({ items, empty }: { items: { key: string; main: ReactNode; side?: 
 
 /* ---------- P1 Project Manager ---------- */
 
-function PmBody({ projectId, today }: { projectId: string; today: string }) {
-  const readiness = useReadinessDemo(projectId, today);
+function PmBody({ projectId }: { projectId: string }) {
   const { state: procurement } = useProcurementDemo(projectId);
   const { state: cost } = useCostDemo(projectId);
   const { state: records } = useProjectRecordsDemo(projectId);
@@ -102,7 +99,6 @@ function PmBody({ projectId, today }: { projectId: string; today: string }) {
     drawings: records.drawings.map(drawingSummary).filter((summary) => summary.pending?.pmDecision === "PENDING").length,
   };
   const total = pending.requests + pending.invoices + pending.changes + pending.drawings;
-  const blocked = readiness.filter((row) => row.status !== "READY").slice(0, 4);
   const base = `/dashboard/projects/${projectId}`;
 
   return (
@@ -133,30 +129,9 @@ function PmBody({ projectId, today }: { projectId: string; today: string }) {
             ]}
           />
         </Card>
-        <Card className="space-y-4">
-          <CardHeader
-            title="Task Readiness"
-            description={`${readiness.filter((row) => row.status === "READY").length} ready · ${readiness.filter((row) => row.status === "AT_RISK").length} at risk · ${readiness.filter((row) => row.status === "BLOCKED").length} blocked`}
-            actions={<LinkButton href={`${base}/readiness`} size="small" variant="secondary">Readiness Board</LinkButton>}
-          />
-          <List
-            empty="Every upcoming task is ready."
-            items={blocked.map((row) => ({
-              key: row.task.id,
-              main: (
-                <>
-                  <span className="font-semibold">{row.task.code}</span> {row.task.name}
-                  <span className="block text-muted">{row.reason?.detail}</span>
-                </>
-              ),
-              side: <StatusText label={readinessLabels[row.status]} colorClass={readinessColors[row.status]} />,
-            }))}
-          />
-        </Card>
       </div>
       <div className="flex flex-wrap gap-2">
         <LinkButton href={`${base}/cost-reports`} size="small" variant="secondary">Cost Reports</LinkButton>
-        <LinkButton href={`${base}/delays`} size="small" variant="secondary">Delay Reports</LinkButton>
         <LinkButton href={`${base}/drawings`} size="small" variant="secondary">Drawings</LinkButton>
         <LinkButton href={`${base}/rfis`} size="small" variant="secondary">RFIs</LinkButton>
       </div>
@@ -164,10 +139,10 @@ function PmBody({ projectId, today }: { projectId: string; today: string }) {
   );
 }
 
-export function PmDemoPanel({ projects, today }: { projects: ProjectOption[]; today: string }) {
+export function PmDemoPanel({ projects }: { projects: ProjectOption[]; today: string }) {
   return (
-    <Panel projects={projects} id="pm-demo-project" notice="The cost, approval and readiness panels below use demo data for the selected project. The live statistics above are unchanged.">
-      {(projectId) => <PmBody projectId={projectId} today={today} />}
+    <Panel projects={projects} id="pm-demo-project" notice="The cost and approval panels below use demo data for the selected project. Readiness and delays are live in the card above.">
+      {(projectId) => <PmBody projectId={projectId} />}
     </Panel>
   );
 }
@@ -175,14 +150,12 @@ export function PmDemoPanel({ projects, today }: { projects: ProjectOption[]; to
 /* ---------- S1 Site Supervisor ---------- */
 
 function SupervisorBody({ projectId, today }: { projectId: string; today: string }) {
-  const readiness = useReadinessDemo(projectId, today);
   const { state: records } = useProjectRecordsDemo(projectId);
   const { state: procurement } = useProcurementDemo(projectId);
   const due = dueInspections(records, today);
   const rfis = records.rfis.filter((rfi) => rfi.status !== "CLOSED");
   const base = `/dashboard/projects/${projectId}`;
   const alerts = [
-    ...readiness.filter((row) => row.status === "BLOCKED").map((row) => ({ key: row.task.id, text: `${row.task.code} ${row.task.name} is blocked: ${row.reason?.detail}` })),
     ...procurement.equipment.filter((item) => item.status === "UNDER_REPAIR").map((item) => ({ key: item.id, text: `${item.code} ${item.name} is under repair` })),
     ...openPurchaseOrders(procurement)
       .filter((order) => daysBetween(order.expectedOn, today) > 0)
@@ -197,7 +170,7 @@ function SupervisorBody({ projectId, today }: { projectId: string; today: string
           { label: "Due Inspections", value: due.length, description: "Demo · next 7 days and re-inspections", tone: due.length ? "warning" : "success" },
           { label: "Open RFIs", value: rfis.filter((rfi) => rfi.status === "RAISED").length, description: `Demo · ${rfis.filter((rfi) => rfi.status === "RAISED" && rfi.blocking).length} blocking`, tone: "danger" },
           { label: "Open Defects", value: openDefects(records).length, description: "Demo · block their task" },
-          { label: "Alerts", value: alerts.length, description: "Demo · blocked tasks, repairs, late POs", tone: alerts.length ? "danger" : "success" },
+          { label: "Alerts", value: alerts.length, description: "Demo · equipment repairs and late POs", tone: alerts.length ? "danger" : "success" },
         ]}
       />
       <div className="grid grid-cols-1 gap-6 desktop:grid-cols-3">
@@ -352,30 +325,13 @@ export function ArchitectDemoPanel({ projects, today }: { projects: ProjectOptio
 
 function ClientBody({ projectId, today }: { projectId: string; today: string }) {
   const { state: records } = useProjectRecordsDemo(projectId);
-  const confirmed = records.delays.filter((delay) => delay.status === "CONFIRMED");
   const awaiting = records.drawings.map(drawingSummary).filter((summary) => summary.pending?.clientDecision === "PENDING");
   const invoices = records.clientInvoices.map((invoice) => ({ invoice, paid: clientPaid(invoice), status: clientInvoiceStatus(invoice.amount, clientPaid(invoice), invoice.dueOn, today) }));
   const outstanding = invoices.reduce((sum, row) => sum + row.invoice.amount - row.paid, 0);
   const base = `/dashboard/projects/${projectId}`;
 
   return (
-    <div className="grid grid-cols-1 gap-6 desktop:grid-cols-3">
-      <Card className="space-y-4">
-        <CardHeader title="Confirmed Delays" description="Only delays the Project Manager confirmed." />
-        <List
-          empty="No confirmed delays."
-          items={confirmed.map((delay) => ({
-            key: delay.id,
-            main: (
-              <>
-                <span className="font-semibold">{delay.code}</span> {delay.taskName}
-                <span className="block text-muted">{delay.links.filter((link) => link.status === "CONFIRMED").map((link) => link.description).join("; ")}</span>
-              </>
-            ),
-            side: <StatusText label={`${delay.days} days`} colorClass={delayStatusColors.CONFIRMED} />,
-          }))}
-        />
-      </Card>
+    <div className="grid grid-cols-1 gap-6 desktop:grid-cols-2">
       <Card className="space-y-4">
         <CardHeader title="Drawings Awaiting You" actions={<LinkButton href={`${base}/drawings`} size="small" variant="secondary">Drawings</LinkButton>} />
         <List

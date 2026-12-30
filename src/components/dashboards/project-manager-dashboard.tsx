@@ -10,6 +10,7 @@ import { loadProcurementProjects } from "@/lib/procurement-projects";
 import { todayInPakistan } from "@/lib/dates";
 import SCurveChart from "@/components/progress/s-curve-chart";
 import { PmDemoPanel } from "./demo-panels";
+import { ReadinessDelayWidgets } from "./live-readiness-delays";
 
 import RoleWorkspace from "./role-workspace";
 
@@ -138,6 +139,8 @@ export default async function ProjectManagerDashboard({
           <SCurveChart points={progress.sCurve} />
         </Card>
       )}
+
+      {projects.length > 0 && <ReadinessDelayWidgets projects={projects} />}
 
       {projects.length > 0 && <PmDemoPanel projects={projects} today={todayInPakistan()} />}
     </RoleWorkspace>
