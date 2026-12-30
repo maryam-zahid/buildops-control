@@ -1,6 +1,4 @@
-/* Data contract for site issue and delay reports (D1: SiteIssue, DelayReport).
-   Screens use demo data until the SiteIssue model exists; a Prisma-backed
-   service can later return the same shape. */
+/* Data contract for site issue reports (Module 3, SiteIssue table). */
 
 export const siteIssueTypes = [
   "DELAY",
@@ -15,6 +13,9 @@ export type SiteIssueStatus = "OPEN" | "RESOLVED";
 
 export type SiteIssueItem = {
   id: string;
+  code?: string;
+  projectId?: string;
+  projectName?: string;
   type: SiteIssueType;
   taskId: string | null;
   taskName: string;
@@ -24,6 +25,11 @@ export type SiteIssueItem = {
   reportedByName: string;
   reportedAt: string;
   status: SiteIssueStatus;
+  resolvedByName?: string | null;
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
+  /* True when the current user may resolve this issue. */
+  canResolve?: boolean;
 };
 
 /* A task the current user may report an issue against. */

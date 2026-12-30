@@ -85,6 +85,7 @@ export const taskPriorityOptions = Object.values(TaskPriority).map(
 export const reportStatusLabels: Record<ProgressReportStatus, string> = {
   SUBMITTED: "Submitted",
   VERIFIED: "Verified",
+  CORRECTED: "Corrected",
   REJECTED: "Rejected",
   EVIDENCE_REQUESTED: "Evidence Requested",
 };
@@ -92,9 +93,17 @@ export const reportStatusLabels: Record<ProgressReportStatus, string> = {
 export const reportStatusColors: Record<ProgressReportStatus, string> = {
   SUBMITTED: "text-info",
   VERIFIED: "text-success",
+  CORRECTED: "text-success",
   REJECTED: "text-danger",
   EVIDENCE_REQUESTED: "text-warning",
 };
+
+/* Verified and corrected reports both count in official progress. */
+
+export const countedReportStatuses: ProgressReportStatus[] = [
+  ProgressReportStatus.VERIFIED,
+  ProgressReportStatus.CORRECTED,
+];
 
 /* ========================================
    SHARED FORMATTERS

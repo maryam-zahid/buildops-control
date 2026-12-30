@@ -22,6 +22,10 @@ export type TaskListItem = {
   isCritical: boolean;
   plannedStart: string | null;
   plannedEnd: string | null;
+  baselineStart: string | null;
+  baselineEnd: string | null;
+  actualStart: string | null;
+  actualFinish: string | null;
   status: TaskStatus;
   verifiedQuantity: number;
   progressPercent: number;
@@ -93,4 +97,19 @@ export type TaskFormValues = {
 export type PhaseOption = {
   id: string;
   name: string;
+};
+
+/* Schedule page: baseline, forecast and plan approval checks. */
+
+export type ScheduleSummary = {
+  status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED";
+  baselineVersion: number;
+  baselineSetAt: string | null;
+  expectedCompletion: string;
+  plannedFinish: string | null;
+  baselineFinish: string | null;
+  forecastFinish: string | null;
+  daysLateVsExpected: number;
+  daysLateVsBaseline: number;
+  approvalProblems: string[];
 };

@@ -33,6 +33,9 @@ export default function DailyReportForm({
       materialNote: "",
       equipmentNote: "",
       issues: "",
+      workPerformed: "",
+      weather: "",
+      remarks: "",
     },
     state
   );
@@ -75,6 +78,15 @@ export default function DailyReportForm({
           </FormField>
         </div>
 
+        <FormField
+          name="workPerformed"
+          label="Work Performed"
+          description="Short summary, e.g. footing steel grid A–C, sleeves layout."
+          errors={errors.workPerformed}
+        >
+          <textarea rows={2} maxLength={1000} className="app-input" {...bind("workPerformed")} />
+        </FormField>
+
         <FormField name="materialNote" label="Material Usage" errors={errors.materialNote}>
           <textarea rows={2} maxLength={1000} className="app-input" {...bind("materialNote")} />
         </FormField>
@@ -85,6 +97,16 @@ export default function DailyReportForm({
 
         <FormField name="issues" label="Issues and Delays" errors={errors.issues}>
           <textarea rows={2} maxLength={1000} className="app-input" {...bind("issues")} />
+        </FormField>
+
+        <div className="app-form-grid">
+          <FormField name="weather" label="Weather" description="e.g. fog, work stopped 2 hours." errors={errors.weather}>
+            <input type="text" maxLength={200} className="app-input" {...bind("weather")} />
+          </FormField>
+        </div>
+
+        <FormField name="remarks" label="Supervisor Remarks" errors={errors.remarks}>
+          <textarea rows={2} maxLength={1000} className="app-input" {...bind("remarks")} />
         </FormField>
       </fieldset>
 

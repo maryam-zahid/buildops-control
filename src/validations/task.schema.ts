@@ -81,3 +81,13 @@ export const workerAssignmentSchema = z.object({
 
 export type PhaseInput = z.infer<typeof phaseSchema>;
 export type TaskInput = z.infer<typeof taskSchema>;
+
+/* Plan approval: the first baseline needs no reason; a re-baseline does. */
+
+export const approvePlanSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(500, "Reason cannot exceed 500 characters.")
+    .transform((value) => value || null),
+});

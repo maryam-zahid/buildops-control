@@ -6,14 +6,27 @@ import {
   optionalTextSchema,
 } from "@/validations/common.schema";
 
+/* Workers report recent work only (SRS Module 3: today and the
+   previous 2 days). Older work goes through the supervisor. */
+
+export const MAX_WORK_DATE_AGE_DAYS = 2;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export const submitProgressSchema = z.object({
   taskId: idSchema,
 
   // One day of tolerance: local dates (Asia/Karachi) run ahead of UTC.
-  workDate: dateSchema.refine(
-    (value) => value.getTime() <= Date.now() + 24 * 60 * 60 * 1000,
-    "Work date cannot be in the future."
-  ),
+  workDate: dateSchema
+    .refine(
+      (value) => value.getTime() <= Date.now() + DAY_MS,
+      "Work date cannot be in the future."
+    )
+    .refine(
+      // Same one-day tolerance on the old side for the time-zone offset.
+      (value) => value.getTime() >= Date.now() - (MAX_WORK_DATE_AGE_DAYS + 1) * DAY_MS,
+      `Work date can be at most ${MAX_WORK_DATE_AGE_DAYS} days ago.`
+    ),
 
   quantity: z.coerce
     .number()
@@ -91,6 +104,9 @@ export const dailyReportSchema = z.object({
   materialNote: optionalTextSchema(1000, "Material note"),
   equipmentNote: optionalTextSchema(1000, "Equipment note"),
   issues: optionalTextSchema(1000, "Issues"),
+  workPerformed: optionalTextSchema(1000, "Work performed"),
+  weather: optionalTextSchema(200, "Weather"),
+  remarks: optionalTextSchema(1000, "Remarks"),
 });
 
 export type SubmitProgressInput = z.infer<typeof submitProgressSchema>;

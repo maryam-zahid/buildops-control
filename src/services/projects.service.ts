@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Role } from "@/generated/prisma/enums";
+import { Role, TaskStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -13,6 +13,7 @@ import {
   projectManagerMemberFilter,
 } from "@/lib/project-manager";
 import { calculateWeightedPercent } from "@/lib/progress";
+import { statusChangeError } from "@/lib/project-status-rules";
 import {
   projectScopeFor,
   requireProjectAccess,
@@ -305,6 +306,24 @@ export async function updateProject(projectId: string, input: unknown) {
     }
 
     await assertClient(tx, data.clientId);
+
+    // Status follows the plan: Active needs an approved baseline,
+    // Completed needs every task completed.
+
+    if (existing.status !== data.status) {
+      const unfinishedTaskCount = await tx.task.count({
+        where: { projectId, status: { not: TaskStatus.COMPLETED } },
+      });
+
+      const statusError = statusChangeError(existing.status, data.status, {
+        hasBaseline: existing.baselineVersion > 0,
+        unfinishedTaskCount,
+      });
+
+      if (statusError) {
+        throw new DomainError(statusError, "status");
+      }
+    }
 
     const fields = [
       "name",

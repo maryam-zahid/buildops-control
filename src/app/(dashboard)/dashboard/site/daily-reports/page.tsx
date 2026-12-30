@@ -33,8 +33,8 @@ async function DailyReportsContent() {
         />
       ) : projects.length === 0 ? (
         <EmptyState
-          title="No projects assigned"
-          description="Ask the administrator to add you to a project before submitting daily reports."
+          title="No active projects"
+          description="Daily reports are saved for active projects you belong to. A project becomes active when the Project Manager approves its plan."
         />
       ) : (
         <>

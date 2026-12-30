@@ -69,6 +69,9 @@ export type DailySiteReportItem = {
   materialNote: string | null;
   equipmentNote: string | null;
   issues: string | null;
+  workPerformed: string | null;
+  weather: string | null;
+  remarks: string | null;
   updatedAt: string;
 };
 
@@ -76,6 +79,8 @@ export type ProjectProgressSummary = {
   isBeforePlannedStart: boolean;
   projectPercent: number;
   plannedPercentToday: number;
+  /* Where the S-curve planned line comes from. */
+  plannedSource: "BASELINE" | "CURRENT_PLAN";
   taskCounts: {
     total: number;
     notStarted: number;

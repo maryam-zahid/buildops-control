@@ -101,6 +101,9 @@ export async function saveDailyReportAction(
         "materialNote",
         "equipmentNote",
         "issues",
+        "workPerformed",
+        "weather",
+        "remarks",
       ])
     );
 

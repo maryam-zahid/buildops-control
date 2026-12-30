@@ -1,199 +1,101 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useActionState, useMemo, useState } from "react";
+
+import {
+  reportSiteIssueAction,
+  resolveSiteIssueAction,
+} from "@/actions/site-issue.actions";
 
 import Button from "@/components/ui/button";
 import Card, { CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import FilterBar from "@/components/ui/filter-bar";
 import FormField from "@/components/ui/form-field";
+import FormMessage from "@/components/ui/form-message";
 import StatusText from "@/components/ui/status-text";
-import DemoResultMessage from "@/components/demo/demo-result-message";
+import { useFormFields } from "@/hooks/use-form-fields";
 
 import { formatDate } from "@/constants/project";
-import {
-  demoEquipment,
-  siteIssueStatusColors,
-  siteIssueStatusLabels,
-  siteIssueTypeLabels,
-} from "@/demo/site-issues";
 
 import {
   siteIssueTypes,
   type IssueTaskOption,
   type SiteIssueItem,
+  type SiteIssueStatus,
   type SiteIssueType,
 } from "@/types/site-issue.types";
+import type { ActionState } from "@/types/action.types";
 
 /* ========================================
-   ISSUE REPORTS (S5 supervisor, W4 worker)
-   Demo workflow: the form validates and adds the issue to the
-   list on screen only. Tasks come from the user's real tasks.
+   SITE ISSUE REPORTS (Module 3, LIVE)
+   Worker: reports on an assigned task. Site Supervisor: reports on a
+   supervised task and resolves issues on it. Project Manager: sees all
+   project issues on Site Reports and can resolve them.
 ======================================== */
 
-type IssueReportsProps = {
-  initialIssues: SiteIssueItem[];
-  tasks: IssueTaskOption[];
-  reporterName: string;
-  // Supervisors can attach equipment and record delay days.
-  canReportDelays: boolean;
+export const siteIssueTypeLabels: Record<SiteIssueType, string> = {
+  DELAY: "Delay",
+  EQUIPMENT_BREAKDOWN: "Equipment breakdown",
+  SHORTAGE: "Material shortage",
+  OTHER: "Other",
 };
 
-type FormValues = {
-  type: SiteIssueType | "";
-  taskId: string;
-  equipment: string;
-  delayDays: string;
-  description: string;
+const statusLabels: Record<SiteIssueStatus, string> = {
+  OPEN: "Open",
+  RESOLVED: "Resolved",
 };
 
-const emptyForm: FormValues = {
-  type: "",
-  taskId: "",
-  equipment: "",
-  delayDays: "",
-  description: "",
+const statusColors: Record<SiteIssueStatus, string> = {
+  OPEN: "text-warning",
+  RESOLVED: "text-success",
 };
 
-type FormErrors = Partial<Record<keyof FormValues, string[]>>;
+const initialState: ActionState = { success: false, message: "" };
 
-function validate(values: FormValues, canReportDelays: boolean): FormErrors {
-  const errors: FormErrors = {};
+/* ---------- Report form ---------- */
 
-  if (!values.type) {
-    errors.type = ["Select the issue type."];
-  }
+function IssueReportForm({ tasks }: { tasks: IssueTaskOption[] }) {
+  const [state, formAction, pending] = useActionState(reportSiteIssueAction, initialState);
 
-  if (!values.taskId) {
-    errors.taskId = ["Select the affected task."];
-  }
+  const emptyValues = {
+    type: "",
+    taskId: "",
+    equipmentName: "",
+    estimatedDelayDays: "",
+    description: "",
+  };
 
-  if (values.type === "EQUIPMENT_BREAKDOWN" && !values.equipment) {
-    errors.equipment = ["Select the equipment that broke down."];
-  }
+  const { values, bind, reset } = useFormFields(emptyValues, state);
+  const [handledState, setHandledState] = useState(state);
 
-  if (values.type === "DELAY" && canReportDelays) {
-    const days = Number(values.delayDays);
+  if (state !== handledState) {
+    setHandledState(state);
 
-    if (!values.delayDays || !Number.isInteger(days) || days < 1 || days > 90) {
-      errors.delayDays = ["Enter the delay in whole days (1–90)."];
+    if (state.success) {
+      reset();
     }
   }
 
-  if (values.description.trim().length < 10) {
-    errors.description = ["Describe the issue in at least 10 characters."];
-  }
-
-  return errors;
-}
-
-export default function IssueReports({
-  initialIssues,
-  tasks,
-  reporterName,
-  canReportDelays,
-}: IssueReportsProps) {
-  const [issues, setIssues] = useState(initialIssues);
-  const [values, setValues] = useState<FormValues>(emptyForm);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [result, setResult] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<SiteIssueType | "ALL">("ALL");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "RESOLVED">("ALL");
-
-  const allowedTypes = canReportDelays
-    ? siteIssueTypes
-    : siteIssueTypes.filter((type) => type !== "DELAY");
-
-  const filtered = useMemo(
-    () =>
-      issues.filter(
-        (issue) =>
-          (typeFilter === "ALL" || issue.type === typeFilter) &&
-          (statusFilter === "ALL" || issue.status === statusFilter)
-      ),
-    [issues, typeFilter, statusFilter]
-  );
-
-  function setField<K extends keyof FormValues>(field: K, value: FormValues[K]) {
-    setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const nextErrors = validate(values, canReportDelays);
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0 || !values.type) {
-      setResult(null);
-      return;
-    }
-
-    const task = tasks.find((option) => option.id === values.taskId);
-
-    setIssues((current) => [
-      {
-        id: `demo-new-${current.length + 1}`,
-        type: values.type as SiteIssueType,
-        taskId: values.taskId,
-        taskName: task?.name ?? "Selected task",
-        equipmentName: values.type === "EQUIPMENT_BREAKDOWN" ? values.equipment : null,
-        description: values.description.trim(),
-        delayDays:
-          values.type === "DELAY" && values.delayDays ? Number(values.delayDays) : null,
-        reportedByName: reporterName,
-        reportedAt: new Date().toISOString(),
-        status: "OPEN",
-      },
-      ...current,
-    ]);
-
-    setResult(
-      values.type === "DELAY"
-        ? "The issue is shown as Open, and a delay report would be sent to the Project Manager."
-        : "The issue is shown as Open and would be sent to your supervisor."
-    );
-    setValues(emptyForm);
-  }
-
-  const fieldProps = (name: keyof FormValues) => ({
-    id: name,
-    name,
-    "aria-invalid": Boolean(errors[name]),
-    "aria-describedby": errors[name] ? `${name}-error` : undefined,
-  });
+  const errors = state.errors ?? {};
 
   return (
-    <div className="min-w-0 space-y-6 desktop:space-y-8">
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="app-card max-w-4xl space-y-6"
-      >
-        <CardHeader
-          title={canReportDelays ? "Report Issue or Delay" : "Report an Issue"}
-          description={
-            canReportDelays
-              ? "A DELAY issue also creates a delay report for the Project Manager."
-              : "Your supervisor sees the issue straight away."
-          }
-        />
+    <form action={formAction} className="app-card max-w-4xl space-y-6" aria-busy={pending}>
+      <CardHeader
+        title="Report an Issue"
+        description="Saved straight away. The task's supervisor and the Project Manager see it, and a delay report (Module 9) can link to it later."
+      />
 
-        <DemoResultMessage message={result} />
+      <FormMessage state={state} />
 
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
         <div className="app-form-grid">
           <FormField name="type" label="Issue type" required errors={errors.type}>
-            <select
-              {...fieldProps("type")}
-              value={values.type}
-              onChange={(event) => setField("type", event.target.value as SiteIssueType)}
-              className="app-input"
-            >
+            <select required className="app-input" {...bind("type")}>
               <option value="" disabled>
                 Select issue type
               </option>
-              {allowedTypes.map((type) => (
+              {siteIssueTypes.map((type) => (
                 <option key={type} value={type}>
                   {siteIssueTypeLabels[type]}
                 </option>
@@ -208,12 +110,7 @@ export default function IssueReports({
             description={tasks.length === 0 ? "You have no tasks to report against yet." : undefined}
             errors={errors.taskId}
           >
-            <select
-              {...fieldProps("taskId")}
-              value={values.taskId}
-              onChange={(event) => setField("taskId", event.target.value)}
-              className="app-input"
-            >
+            <select required className="app-input" {...bind("taskId")}>
               <option value="" disabled>
                 Select task
               </option>
@@ -225,189 +122,233 @@ export default function IssueReports({
             </select>
           </FormField>
 
-          {canReportDelays && values.type === "DELAY" && (
-            <FormField name="delayDays" label="Delay (days)" required errors={errors.delayDays}>
+          {values.type === "DELAY" && (
+            <FormField
+              name="estimatedDelayDays"
+              label="Expected delay (days)"
+              required
+              errors={errors.estimatedDelayDays}
+            >
               <input
-                {...fieldProps("delayDays")}
                 type="number"
                 min={1}
                 max={90}
                 inputMode="numeric"
-                value={values.delayDays}
-                onChange={(event) => setField("delayDays", event.target.value)}
+                required
                 className="app-input"
+                {...bind("estimatedDelayDays")}
               />
             </FormField>
           )}
 
-          {canReportDelays && values.type === "EQUIPMENT_BREAKDOWN" && (
-            <FormField name="equipment" label="Equipment" required errors={errors.equipment}>
-              <select
-                {...fieldProps("equipment")}
-                value={values.equipment}
-                onChange={(event) => setField("equipment", event.target.value)}
-                className="app-input"
-              >
-                <option value="" disabled>
-                  Select equipment
-                </option>
-                {demoEquipment.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
+          {values.type === "EQUIPMENT_BREAKDOWN" && (
+            <FormField
+              name="equipmentName"
+              label="Equipment"
+              required
+              description="e.g. Concrete mixer M-02"
+              errors={errors.equipmentName}
+            >
+              <input type="text" maxLength={100} required className="app-input" {...bind("equipmentName")} />
             </FormField>
           )}
         </div>
 
         <FormField name="description" label="Description" required errors={errors.description}>
-          <textarea
-            {...fieldProps("description")}
-            rows={3}
-            maxLength={1000}
-            value={values.description}
-            onChange={(event) => setField("description", event.target.value)}
-            className="app-input"
-          />
+          <textarea rows={3} minLength={10} maxLength={1000} required className="app-input" {...bind("description")} />
         </FormField>
+      </fieldset>
 
-        <div className="app-form-actions">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              setValues(emptyForm);
-              setErrors({});
-            }}
+      <div className="app-form-actions">
+        <Button type="submit" disabled={pending || tasks.length === 0}>
+          {pending ? "Saving..." : "Report Issue"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------- Resolve form (inline) ---------- */
+
+function ResolveIssueForm({ issue }: { issue: SiteIssueItem }) {
+  const [state, formAction, pending] = useActionState(
+    resolveSiteIssueAction.bind(null, issue.id),
+    initialState
+  );
+  const [open, setOpen] = useState(false);
+  const fieldId = `resolution-${issue.id}`;
+
+  if (!open) {
+    return (
+      <Button size="small" variant="secondary" onClick={() => setOpen(true)}>
+        Resolve
+      </Button>
+    );
+  }
+
+  return (
+    <form action={formAction} className="space-y-3" aria-busy={pending}>
+      <FormMessage state={state} />
+      <FormField name={fieldId} label="How was it resolved?" required errors={state.errors?.resolutionNote}>
+        <textarea
+          id={fieldId}
+          name="resolutionNote"
+          rows={2}
+          minLength={5}
+          maxLength={500}
+          required
+          className="app-input"
+        />
+      </FormField>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="small" disabled={pending}>
+          {pending ? "Saving..." : "Mark Resolved"}
+        </Button>
+        <Button type="button" size="small" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------- Issue list with filters ---------- */
+
+export function IssueList({
+  issues,
+  title,
+  showProject = false,
+}: {
+  issues: SiteIssueItem[];
+  title: string;
+  showProject?: boolean;
+}) {
+  const [typeFilter, setTypeFilter] = useState<SiteIssueType | "ALL">("ALL");
+  const [statusFilter, setStatusFilter] = useState<SiteIssueStatus | "ALL">("ALL");
+
+  const filtered = useMemo(
+    () =>
+      issues.filter(
+        (issue) =>
+          (typeFilter === "ALL" || issue.type === typeFilter) &&
+          (statusFilter === "ALL" || issue.status === statusFilter)
+      ),
+    [issues, typeFilter, statusFilter]
+  );
+
+  return (
+    <section className="space-y-4">
+      <h2 className="app-section-title">{title}</h2>
+
+      <FilterBar
+        resultText={`Showing ${filtered.length} of ${issues.length} issues`}
+        canReset={typeFilter !== "ALL" || statusFilter !== "ALL"}
+        onReset={() => {
+          setTypeFilter("ALL");
+          setStatusFilter("ALL");
+        }}
+      >
+        <div className="min-w-0 space-y-2">
+          <label htmlFor="issue-type-filter" className="app-label">
+            Type
+          </label>
+          <select
+            id="issue-type-filter"
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value as SiteIssueType | "ALL")}
+            className="app-input"
           >
-            Clear
-          </Button>
-          <Button type="submit" disabled={tasks.length === 0}>
-            {canReportDelays ? "Submit Issue" : "Send to Supervisor"}
-          </Button>
+            <option value="ALL">All types</option>
+            {siteIssueTypes.map((type) => (
+              <option key={type} value={type}>
+                {siteIssueTypeLabels[type]}
+              </option>
+            ))}
+          </select>
         </div>
-      </form>
 
-      <section className="space-y-4">
-        <h2 className="app-section-title">
-          {canReportDelays ? "Issues on Your Tasks" : "My Recent Issues"}
-        </h2>
+        <div className="min-w-0 space-y-2">
+          <label htmlFor="issue-status-filter" className="app-label">
+            Status
+          </label>
+          <select
+            id="issue-status-filter"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as SiteIssueStatus | "ALL")}
+            className="app-input"
+          >
+            <option value="ALL">All statuses</option>
+            <option value="OPEN">Open</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+        </div>
+      </FilterBar>
 
-        <FilterBar
-          resultText={`Showing ${filtered.length} of ${issues.length} issues`}
-          canReset={typeFilter !== "ALL" || statusFilter !== "ALL"}
-          onReset={() => {
-            setTypeFilter("ALL");
-            setStatusFilter("ALL");
-          }}
-        >
-          <div className="min-w-0 space-y-2">
-            <label htmlFor="issue-type-filter" className="app-label">
-              Type
-            </label>
-            <select
-              id="issue-type-filter"
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value as SiteIssueType | "ALL")}
-              className="app-input"
-            >
-              <option value="ALL">All types</option>
-              {siteIssueTypes.map((type) => (
-                <option key={type} value={type}>
-                  {siteIssueTypeLabels[type]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="min-w-0 space-y-2">
-            <label htmlFor="issue-status-filter" className="app-label">
-              Status
-            </label>
-            <select
-              id="issue-status-filter"
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as "ALL" | "OPEN" | "RESOLVED")
-              }
-              className="app-input"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="OPEN">Open</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
-          </div>
-        </FilterBar>
-
-        {filtered.length === 0 ? (
-          <EmptyState title="No matching issues" description="Try another type or status." />
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:hidden">
-              {filtered.map((issue) => (
-                <Card key={issue.id} className="space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-semibold">{siteIssueTypeLabels[issue.type]}</h3>
-                    <StatusText
-                      label={siteIssueStatusLabels[issue.status]}
-                      colorClass={siteIssueStatusColors[issue.status]}
-                    />
-                  </div>
+      {issues.length === 0 ? (
+        <EmptyState title="No issues reported" description="Issues reported from site appear here." />
+      ) : filtered.length === 0 ? (
+        <EmptyState title="No matching issues" description="Try another type or status." />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 desktop:grid-cols-2">
+          {filtered.map((issue) => (
+            <Card key={issue.id} className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold">
+                    {issue.code ? `${issue.code} · ` : ""}
+                    {siteIssueTypeLabels[issue.type]}
+                    {issue.delayDays !== null && ` · ${issue.delayDays} days`}
+                  </h3>
                   <p className="text-sm text-muted">
                     {formatDate(issue.reportedAt)} · {issue.taskName}
+                    {showProject && issue.projectName ? ` · ${issue.projectName}` : ""}
                   </p>
-                  <p className="break-words text-sm">{issue.description}</p>
-                </Card>
-              ))}
-            </div>
-
-            <Card className="hidden desktop:block">
-              <div className="overflow-x-auto">
-                <table className="app-table w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th scope="col" className="p-3">Date</th>
-                      <th scope="col" className="p-3">Type</th>
-                      <th scope="col" className="p-3">Task</th>
-                      <th scope="col" className="p-3">Description</th>
-                      <th scope="col" className="p-3">Reported by</th>
-                      <th scope="col" className="p-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((issue) => (
-                      <tr key={issue.id} className="border-b border-border last:border-b-0">
-                        <td className="whitespace-nowrap p-3">{formatDate(issue.reportedAt)}</td>
-                        <td className="p-3">
-                          {siteIssueTypeLabels[issue.type]}
-                          {issue.delayDays !== null && (
-                            <span className="block text-xs text-muted">{issue.delayDays} days</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          {issue.taskName}
-                          {issue.equipmentName && (
-                            <span className="block text-xs text-muted">{issue.equipmentName}</span>
-                          )}
-                        </td>
-                        <td className="p-3">{issue.description}</td>
-                        <td className="p-3">{issue.reportedByName}</td>
-                        <td className="p-3">
-                          <StatusText
-                            label={siteIssueStatusLabels[issue.status]}
-                            colorClass={siteIssueStatusColors[issue.status]}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                </div>
+                <StatusText label={statusLabels[issue.status]} colorClass={statusColors[issue.status]} />
               </div>
+
+              {issue.equipmentName && (
+                <p className="text-sm">
+                  <span className="text-muted">Equipment: </span>
+                  {issue.equipmentName}
+                </p>
+              )}
+
+              <p className="whitespace-pre-line break-words text-sm">{issue.description}</p>
+              <p className="text-xs text-muted">Reported by {issue.reportedByName}</p>
+
+              {issue.status === "RESOLVED" && (
+                <p className="rounded-lg bg-success/10 p-3 text-sm">
+                  Resolved {issue.resolvedAt ? formatDate(issue.resolvedAt) : ""}
+                  {issue.resolvedByName ? ` by ${issue.resolvedByName}` : ""}
+                  {issue.resolutionNote ? `: ${issue.resolutionNote}` : ""}
+                </p>
+              )}
+
+              {issue.canResolve && <ResolveIssueForm issue={issue} />}
             </Card>
-          </>
-        )}
-      </section>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Site page (worker / supervisor) ---------- */
+
+export default function IssueReports({
+  issues,
+  tasks,
+  listTitle,
+}: {
+  issues: SiteIssueItem[];
+  tasks: IssueTaskOption[];
+  listTitle: string;
+}) {
+  return (
+    <div className="min-w-0 space-y-6 desktop:space-y-8">
+      <IssueReportForm tasks={tasks} />
+      <IssueList issues={issues} title={listTitle} showProject />
     </div>
   );
 }

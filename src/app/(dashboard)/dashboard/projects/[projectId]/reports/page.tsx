@@ -5,6 +5,7 @@ import { requirePageProjectAccess } from "@/lib/project-access";
 import { Permission } from "@/constants/permissions";
 import { getProjectById } from "@/services/projects.service";
 import { getProjectSiteReports } from "@/services/project-site-reports.service";
+import { getProjectSiteIssues } from "@/services/site-issues.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -12,14 +13,15 @@ import LoadingCard from "@/components/ui/loading-card";
 import StatGrid from "@/components/ui/stat-grid";
 import DailyReportList from "@/components/site/daily-report-list";
 import SubmissionsList from "@/components/site/submissions-list";
+import { IssueList } from "@/components/site/issue-reports";
 
 type SiteReportsPageProps = {
   params: Promise<{ projectId: string }>;
 };
 
-/* Read-only monitoring of site records for the administrator and the
-   project's manager. Submitting and verifying stay with workers and
-   site supervisors. */
+/* Monitoring of site records for the administrator and the project's
+   manager. Submitting and verifying stay with workers and site
+   supervisors; the PM can resolve open site issues here. */
 
 async function SiteReportsContent({ params }: SiteReportsPageProps) {
   const { projectId } = await params;
@@ -29,9 +31,10 @@ async function SiteReportsContent({ params }: SiteReportsPageProps) {
     Permission.SITE_REPORT_VIEW,
   ]);
 
-  const [project, reports] = await Promise.all([
+  const [project, reports, issues] = await Promise.all([
     getProjectById(projectId),
     getProjectSiteReports(projectId),
+    getProjectSiteIssues(projectId),
   ]);
 
   if (!project) {
@@ -47,7 +50,7 @@ async function SiteReportsContent({ params }: SiteReportsPageProps) {
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
         title="Site Reports"
-        description={`${project.name} · read-only view of worker reports, verification results and daily site reports.`}
+        description={`${project.name} · worker reports, verification results, site issues and daily site reports.`}
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="Back to Project"
       />
@@ -56,7 +59,7 @@ async function SiteReportsContent({ params }: SiteReportsPageProps) {
         label="Site report statistics"
         statistics={[
           { label: "Awaiting Verification", value: count("SUBMITTED"), description: "Submitted by workers", tone: "warning" },
-          { label: "Verified", value: count("VERIFIED"), description: "Counted in project progress", tone: "success" },
+          { label: "Verified", value: count("VERIFIED") + count("CORRECTED"), description: "Counted in project progress", tone: "success" },
           {
             label: "Rejected / Evidence Requested",
             value: count("REJECTED") + count("EVIDENCE_REQUESTED"),
@@ -64,9 +67,10 @@ async function SiteReportsContent({ params }: SiteReportsPageProps) {
             tone: "danger",
           },
           {
-            label: "Reported Delays",
-            value: progressReports.filter((report) => report.delayReason).length,
-            description: "Worker reports with a delay reason",
+            label: "Open Site Issues",
+            value: issues.filter((issue) => issue.status === "OPEN").length,
+            description: `${progressReports.filter((report) => report.delayReason).length} progress reports also mention a delay`,
+            tone: "warning",
           },
         ]}
       />
@@ -75,6 +79,8 @@ async function SiteReportsContent({ params }: SiteReportsPageProps) {
         <h2 className="app-section-title">Worker Progress Reports</h2>
         <SubmissionsList reports={progressReports} canAddEvidence={false} showWorker />
       </section>
+
+      <IssueList issues={issues} title="Site Issues" />
 
       <section className="space-y-4">
         <h2 className="app-section-title">Daily Site Reports</h2>

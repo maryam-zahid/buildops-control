@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { remainingQuantity } from "@/lib/progress";
+import { siteActivityError } from "@/lib/project-status-rules";
 import {
   getStorage,
   validatePhotoFiles,
@@ -268,11 +269,18 @@ export async function submitProgress(input: unknown, files: File[]) {
       plannedEffort: true,
       verifiedQuantity: true,
       supervisorId: true,
+      project: { select: { status: true } },
     },
   });
 
   if (!task) {
     throw new DomainError("You are not assigned to this task.");
+  }
+
+  const statusError = siteActivityError(task.project.status, "SUBMIT_PROGRESS");
+
+  if (statusError) {
+    throw new DomainError(statusError);
   }
 
   if (task.status === TaskStatus.COMPLETED) {
@@ -355,11 +363,22 @@ export async function addEvidence(input: unknown, files: File[]) {
 
   const report = await prisma.progressReport.findFirst({
     where: { id: data.reportId, workerId: user.id },
-    select: { id: true, status: true, note: true, task: { select: { name: true, projectId: true } } },
+    select: {
+      id: true,
+      status: true,
+      note: true,
+      task: { select: { name: true, projectId: true, project: { select: { status: true } } } },
+    },
   });
 
   if (!report) {
     throw new DomainError("Submission not found.");
+  }
+
+  const statusError = siteActivityError(report.task.project.status, "SUBMIT_PROGRESS");
+
+  if (statusError) {
+    throw new DomainError(statusError);
   }
 
   if (report.status !== ProgressReportStatus.EVIDENCE_REQUESTED) {

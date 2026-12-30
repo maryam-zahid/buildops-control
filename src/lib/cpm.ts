@@ -160,6 +160,118 @@ export function calculateCriticalPath(
   };
 }
 
+/* ========================================
+   FORECAST (STATUS-DATE SCHEDULE)
+   The CPM plan above assumes every task starts as early as possible.
+   The forecast re-runs the forward pass from today's situation:
+   - completed tasks finish on their actual finish date;
+   - started tasks still need their remaining share of the duration;
+   - nothing that is unfinished can finish before today.
+   Offsets are days from the project start; finish offsets are
+   exclusive (a task on day 0 with duration 2 finishes at offset 2).
+======================================== */
+
+export type ForecastTask = CpmTask & {
+  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+  progressPercent: number;
+  actualStartOffset: number | null;
+  actualFinishOffset: number | null;
+};
+
+export type ForecastTaskResult = {
+  id: string;
+  forecastStart: number;
+  forecastFinish: number;
+  /* Forecast finish minus planned (CPM) early finish. */
+  slipDays: number;
+};
+
+export type ForecastResult = {
+  plannedDuration: number;
+  forecastDuration: number;
+  slipDays: number;
+  tasks: ForecastTaskResult[];
+};
+
+export function calculateForecast(
+  tasks: readonly ForecastTask[],
+  dependencies: readonly CpmDependency[],
+  todayOffset: number
+): ForecastResult {
+  const plan = calculateCriticalPath(tasks, dependencies);
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const plannedFinish = new Map(plan.tasks.map((task) => [task.id, task.earlyFinish]));
+
+  const predecessors = new Map<string, string[]>();
+  for (const dependency of dependencies) {
+    if (byId.has(dependency.predecessorId) && byId.has(dependency.successorId)) {
+      const list = predecessors.get(dependency.successorId) ?? [];
+      list.push(dependency.predecessorId);
+      predecessors.set(dependency.successorId, list);
+    }
+  }
+
+  const start = new Map<string, number>();
+  const finish = new Map<string, number>();
+  const today = Math.max(0, todayOffset);
+
+  // plan.tasks is already in topological order.
+  for (const { id } of plan.tasks) {
+    const task = byId.get(id) as ForecastTask;
+    const duration = Math.max(0, task.durationDays);
+    const ready = Math.max(
+      0,
+      ...(predecessors.get(id) ?? []).map((predecessorId) => finish.get(predecessorId) ?? 0)
+    );
+
+    if (task.status === "COMPLETED") {
+      const taskStart = task.actualStartOffset ?? Math.max(0, (task.actualFinishOffset ?? ready) - duration + 1);
+      const taskFinish = task.actualFinishOffset !== null ? task.actualFinishOffset + 1 : Math.max(ready, taskStart) + duration;
+      start.set(id, taskStart);
+      finish.set(id, taskFinish);
+      continue;
+    }
+
+    const started = task.status === "IN_PROGRESS" || task.progressPercent > 0;
+
+    if (started) {
+      const remainingShare = 1 - Math.min(100, Math.max(0, task.progressPercent)) / 100;
+      const remainingDays = Math.max(1, Math.ceil(duration * remainingShare));
+      const taskStart = task.actualStartOffset ?? ready;
+      start.set(id, taskStart);
+      finish.set(id, Math.max(today, ready) + remainingDays);
+      continue;
+    }
+
+    const taskStart = Math.max(ready, today);
+    start.set(id, taskStart);
+    finish.set(id, taskStart + duration);
+  }
+
+  const forecastDuration = Math.max(0, ...finish.values());
+
+  return {
+    plannedDuration: plan.projectDuration,
+    forecastDuration,
+    slipDays: forecastDuration - plan.projectDuration,
+    tasks: plan.tasks.map(({ id }) => ({
+      id,
+      forecastStart: start.get(id) ?? 0,
+      forecastFinish: finish.get(id) ?? 0,
+      slipDays: (finish.get(id) ?? 0) - (plannedFinish.get(id) ?? 0),
+    })),
+  };
+}
+
+/* Whole days between two UTC calendar dates (b - a). */
+
+export function daysBetween(a: Date, b: Date): number {
+  const day = 24 * 60 * 60 * 1000;
+  const start = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+  const end = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
+  return Math.round((end - start) / day);
+}
+
 /* True when adding predecessor -> successor would create a loop. */
 
 export function wouldCreateCycle(

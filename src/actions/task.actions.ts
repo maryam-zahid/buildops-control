@@ -16,6 +16,7 @@ import {
   unassignWorker,
   updateTask,
 } from "@/services/tasks.service";
+import { approvePlan } from "@/services/schedule.service";
 
 import type { ActionState } from "@/types/action.types";
 
@@ -201,5 +202,30 @@ export async function unassignWorkerAction(
     return { success: true, message: "Worker removed from the task." };
   } catch (error) {
     return toActionState(error, "Unable to remove the worker.");
+  }
+}
+
+export async function approvePlanAction(
+  projectId: string,
+  _previousState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  try {
+    const result = await approvePlan(projectId, {
+      reason: formText(formData, "reason"),
+    });
+
+    revalidatePlan(projectId);
+    revalidatePath("/dashboard", "layout");
+
+    return {
+      success: true,
+      message:
+        result.version === 1
+          ? "Plan approved. Baseline v1 is set and the project is now active."
+          : `Baseline v${result.version} is set.`,
+    };
+  } catch (error) {
+    return toActionState(error, "Unable to approve the plan.");
   }
 }

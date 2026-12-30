@@ -185,7 +185,7 @@ export default function ProjectForm({
           </FormField>
 
           {isEdit && (
-            <FormField name="status" label="Project Status" required errors={errors.status}>
+            <FormField name="status" label="Project Status" required description="The project becomes Active when the PM approves the plan on the Schedule page. Completed needs every task completed." errors={errors.status}>
               <select required className="app-input" {...bind("status")}>
                 {projectStatusOptions.map((option) => (
                   <option key={option.value} value={option.value}>

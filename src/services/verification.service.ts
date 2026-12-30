@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { calculateTaskPercent, remainingQuantity } from "@/lib/progress";
+import { siteActivityError } from "@/lib/project-status-rules";
 
 import { Permission } from "@/constants/permissions";
 
@@ -146,6 +147,7 @@ export async function reviewProgressReport(input: unknown) {
           id: true,
           workerId: true,
           quantity: true,
+          workDate: true,
           status: true,
           task: {
             select: {
@@ -157,6 +159,8 @@ export async function reviewProgressReport(input: unknown) {
               plannedEffort: true,
               verifiedQuantity: true,
               status: true,
+              actualStart: true,
+              project: { select: { status: true } },
             },
           },
         },
@@ -166,6 +170,15 @@ export async function reviewProgressReport(input: unknown) {
         throw new DomainError(
           "Only the task's site supervisor can review this report."
         );
+      }
+
+      const statusError = siteActivityError(
+        report.task.project.status,
+        "REVIEW_PROGRESS"
+      );
+
+      if (statusError) {
+        throw new DomainError(statusError);
       }
 
       if (report.workerId === user.id) {
@@ -241,10 +254,28 @@ export async function reviewProgressReport(input: unknown) {
       const taskStatus =
         progressPercent >= 100 ? TaskStatus.COMPLETED : TaskStatus.IN_PROGRESS;
 
+      // A corrected report keeps its own status (SRS state diagram).
+      const reportStatus =
+        data.decision === "CORRECT"
+          ? ProgressReportStatus.CORRECTED
+          : ProgressReportStatus.VERIFIED;
+
+      // Actual start = earliest verified work date; actual finish =
+      // the day the last quantity was verified.
+      const actualStart =
+        task.actualStart && task.actualStart <= report.workDate
+          ? task.actualStart
+          : report.workDate;
+      const now = new Date();
+      const actualFinish =
+        taskStatus === TaskStatus.COMPLETED
+          ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+          : null;
+
       await tx.progressReport.update({
         where: { id: report.id },
         data: {
-          status: ProgressReportStatus.VERIFIED,
+          status: reportStatus,
           verifiedQuantity,
           feedback: data.feedback,
           verifierId: user.id,
@@ -258,6 +289,8 @@ export async function reviewProgressReport(input: unknown) {
           verifiedQuantity: newVerifiedQuantity,
           progressPercent,
           status: taskStatus,
+          actualStart,
+          actualFinish,
         },
       });
 
@@ -283,7 +316,7 @@ export async function reviewProgressReport(input: unknown) {
         tx
       );
 
-      return { status: ProgressReportStatus.VERIFIED };
+      return { status: reportStatus };
     },
     { isolationLevel: "Serializable" }
   );

@@ -41,7 +41,7 @@ export const Permission = {
   // Read-only monitoring of a project's site records
   SITE_REPORT_VIEW: "SITE_REPORT_VIEW",
 
-  // Site issue and delay reports (frontend on demo data until SiteIssue exists)
+  // Site issue reports (Module 3, saved in the SiteIssue table)
   SITE_ISSUE_REPORT: "SITE_ISSUE_REPORT",
 
   // Module 10: notifications (frontend on demo data)

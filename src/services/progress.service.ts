@@ -1,16 +1,17 @@
 import "server-only";
 
-import { ProgressReportStatus, TaskStatus } from "@/generated/prisma/enums";
+import { TaskStatus } from "@/generated/prisma/enums";
 
 import { prisma } from "@/lib/prisma";
 import { requireProjectAccess } from "@/lib/project-access";
-import { addDays } from "@/lib/cpm";
+import { addDays, daysBetween } from "@/lib/cpm";
 import {
   calculatePlannedPercent,
   calculateWeightedPercent,
 } from "@/lib/progress";
 
 import { Permission } from "@/constants/permissions";
+import { countedReportStatuses } from "@/constants/project";
 
 import type { ProjectProgressSummary } from "@/types/progress.types";
 
@@ -33,7 +34,7 @@ export async function getProjectProgress(
 
   const project = await prisma.project.findUniqueOrThrow({
     where: { id: projectId },
-    select: { startDate: true, endDate: true },
+    select: { startDate: true, endDate: true, baselineVersion: true },
   });
 
   const [phases, verifiedReports] = await Promise.all([
@@ -53,6 +54,8 @@ export async function getProjectProgress(
             verifiedQuantity: true,
             earlyStart: true,
             earlyFinish: true,
+            baselineStart: true,
+            baselineEnd: true,
           },
         },
       },
@@ -61,7 +64,7 @@ export async function getProjectProgress(
 
     prisma.progressReport.findMany({
       where: {
-        status: ProgressReportStatus.VERIFIED,
+        status: { in: countedReportStatuses },
         task: { projectId },
       },
       select: { taskId: true, verifiedQuantity: true, verifiedAt: true },
@@ -69,6 +72,21 @@ export async function getProjectProgress(
   ]);
 
   const tasks = phases.flatMap((phase) => phase.tasks);
+
+  // Planned line: the approved baseline when it exists (it does not move
+  // when the current plan changes); otherwise today's CPM plan.
+  // A task added after the baseline uses its current CPM dates.
+
+  const hasBaseline = project.baselineVersion > 0;
+  const plannedTasks = tasks.map((task) =>
+    hasBaseline && task.baselineStart && task.baselineEnd
+      ? {
+          plannedEffort: task.plannedEffort,
+          earlyStart: daysBetween(project.startDate, task.baselineStart),
+          earlyFinish: daysBetween(project.startDate, task.baselineEnd) + 1,
+        }
+      : task
+  );
 
   // Floor / zone grid
 
@@ -132,7 +150,7 @@ export async function getProjectProgress(
 
     sCurve.push({
       label: `W${Math.round((offset / 7) * 10) / 10}`.replace(".0", ""),
-      planned: calculatePlannedPercent(tasks, offset),
+      planned: calculatePlannedPercent(plannedTasks, offset),
       verified,
     });
   }
@@ -145,7 +163,8 @@ export async function getProjectProgress(
   return {
     isBeforePlannedStart: project.startDate.getTime() > today.getTime(),
     projectPercent: calculateWeightedPercent(tasks),
-    plannedPercentToday: calculatePlannedPercent(tasks, elapsedDays),
+    plannedPercentToday: calculatePlannedPercent(plannedTasks, elapsedDays),
+    plannedSource: hasBaseline ? "BASELINE" : "CURRENT_PLAN",
     taskCounts: {
       total: tasks.length,
       notStarted: tasks.filter((task) => task.status === TaskStatus.NOT_STARTED).length,

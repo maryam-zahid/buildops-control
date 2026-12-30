@@ -54,6 +54,8 @@ model User {
   verifiedReports      ProgressReport[]    @relation("ProgressReportVerifier")
   uploadedPhotos       ProgressPhoto[]     @relation("ProgressPhotoUploadedBy")
   dailySiteReports     DailySiteReport[]   @relation("DailySiteReportSupervisor")
+  reportedSiteIssues   SiteIssue[]         @relation("SiteIssueReporter")
+  resolvedSiteIssues   SiteIssue[]         @relation("SiteIssueResolver")
 
   // Indexes
   @@index([role])
@@ -134,6 +136,10 @@ model Project {
   clientId    String?
   createdById String
 
+  // Schedule baseline (set when the PM approves the plan)
+  baselineVersion Int       @default(0)
+  baselineSetAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -145,6 +151,7 @@ model Project {
   phases       ProjectPhase[]
   tasks        Task[]
   dailyReports DailySiteReport[]
+  siteIssues   SiteIssue[]
 
   @@index([status])
   @@index([clientId])
@@ -245,6 +252,14 @@ model Task {
   plannedStart DateTime? @db.Date
   plannedEnd   DateTime? @db.Date
 
+  // Approved schedule baseline (planned vs actual, S-curve)
+  baselineStart DateTime? @db.Date
+  baselineEnd   DateTime? @db.Date
+
+  // Actual dates from verified work
+  actualStart  DateTime? @db.Date
+  actualFinish DateTime? @db.Date
+
   // Execution (verified progress only)
   status           TaskStatus @default(NOT_STARTED)
   verifiedQuantity Float      @default(0)
@@ -260,6 +275,7 @@ model Task {
   successors   TaskDependency[] @relation("DependencyPredecessor")
   assignments  TaskAssignment[]
   reports      ProgressReport[]
+  siteIssues   SiteIssue[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -306,6 +322,7 @@ model TaskAssignment {
 enum ProgressReportStatus {
   SUBMITTED
   VERIFIED
+  CORRECTED
   REJECTED
   EVIDENCE_REQUESTED
 }
@@ -365,6 +382,9 @@ model DailySiteReport {
   materialNote  String?
   equipmentNote String?
   issues        String?
+  workPerformed String?
+  weather       String?
+  remarks       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -375,4 +395,50 @@ model DailySiteReport {
   @@unique([projectId, supervisorId, reportDate])
   @@index([supervisorId])
   @@map("daily_site_reports")
+}
+
+// ==========================================
+// MODULE 3: SITE ISSUE REPORTS
+// ==========================================
+
+enum SiteIssueType {
+  DELAY
+  EQUIPMENT_BREAKDOWN
+  SHORTAGE
+  OTHER
+}
+
+enum SiteIssueStatus {
+  OPEN
+  RESOLVED
+}
+
+model SiteIssue {
+  id                 String          @id @default(cuid())
+  projectId          String
+  code               String
+  taskId             String?
+  type               SiteIssueType
+  description        String
+  equipmentName      String?
+  estimatedDelayDays Int?
+  status             SiteIssueStatus @default(OPEN)
+  reportedById       String
+  resolvedById       String?
+  resolvedAt         DateTime?
+  resolutionNote     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task       Task?   @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  reportedBy User    @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  resolvedBy User?   @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, code])
+  @@index([taskId])
+  @@index([status])
+  @@index([reportedById])
+  @@map("site_issues")
 }

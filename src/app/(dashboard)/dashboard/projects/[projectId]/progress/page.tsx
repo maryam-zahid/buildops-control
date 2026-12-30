@@ -108,7 +108,7 @@ async function ProgressContent({ params }: ProgressPageProps) {
           <Card>
             <CardHeader
               title="Planned vs Verified (S-curve)"
-              description="Cumulative percent by week from the project start (W0). Verified progress is placed on the date the supervisor verified it."
+              description={`Cumulative percent by week from the project start (W0). Verified progress is placed on the date the supervisor verified it. ${progress.plannedSource === "BASELINE" ? "The planned line is the approved baseline." : "The plan is not approved yet, so the planned line follows the current schedule."}`}
             />
 
             {notStarted && (
