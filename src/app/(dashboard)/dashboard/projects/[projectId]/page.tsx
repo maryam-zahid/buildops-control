@@ -96,7 +96,7 @@ async function ProjectContent({ params }: ProjectPageProps) {
             {
               label: "Tasks",
               value: progress.taskCounts.total,
-              description: `${progress.taskCounts.completed} completed, ${progress.taskCounts.inProgress} in progress`,
+              description: `${progress.taskCounts.completed} completed, ${progress.taskCounts.inProgress} in progress${progress.taskCounts.awaitingInspection ? `, ${progress.taskCounts.awaitingInspection} awaiting inspection` : ""}`,
             },
             {
               label: "Critical Tasks",

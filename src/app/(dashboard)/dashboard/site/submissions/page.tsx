@@ -43,7 +43,7 @@ async function SubmissionsContent() {
             description: "Add photos to continue",
             tone: "warning",
           },
-          { label: "Verified", value: count("VERIFIED"), description: "Counted in progress", tone: "success" },
+          { label: "Verified", value: count("VERIFIED") + count("CORRECTED"), description: "Counted in progress", tone: "success" },
           { label: "Rejected", value: count("REJECTED"), description: "Not counted", tone: "danger" },
         ]}
       />

@@ -1,12 +1,19 @@
 import "server-only";
 
-import { Role } from "@/generated/prisma/enums";
+import { Role, TaskStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { DomainError } from "@/lib/action-errors";
 import { CpmCycleError, wouldCreateCycle } from "@/lib/cpm";
 import { requireProjectAccess } from "@/lib/project-access";
+import { planEditError } from "@/lib/project-status-rules";
+import { calculateTaskPercent } from "@/lib/progress";
+import {
+  dependencyRemovalError,
+  holdPointLockReason,
+  statusAfterVerification,
+} from "@/lib/hold-point";
 
 import { Permission } from "@/constants/permissions";
 
@@ -50,6 +57,10 @@ const taskListSelect = {
   isCritical: true,
   plannedStart: true,
   plannedEnd: true,
+  baselineStart: true,
+  baselineEnd: true,
+  actualStart: true,
+  actualFinish: true,
   status: true,
   verifiedQuantity: true,
   progressPercent: true,
@@ -78,6 +89,10 @@ function toTaskListItem(task: TaskListRow): TaskListItem {
     isCritical: task.isCritical,
     plannedStart: task.plannedStart?.toISOString() ?? null,
     plannedEnd: task.plannedEnd?.toISOString() ?? null,
+    baselineStart: task.baselineStart?.toISOString() ?? null,
+    baselineEnd: task.baselineEnd?.toISOString() ?? null,
+    actualStart: task.actualStart?.toISOString() ?? null,
+    actualFinish: task.actualFinish?.toISOString() ?? null,
     status: task.status,
     verifiedQuantity: task.verifiedQuantity,
     progressPercent: task.progressPercent,
@@ -85,6 +100,24 @@ function toTaskListItem(task: TaskListRow): TaskListItem {
       ? `${task.supervisor.firstName} ${task.supervisor.lastName}`
       : null,
   };
+}
+
+/* Planning is locked once the project is completed. */
+
+async function assertPlanEditable(
+  tx: Prisma.TransactionClient,
+  projectId: string
+) {
+  const project = await tx.project.findUnique({
+    where: { id: projectId },
+    select: { status: true },
+  });
+
+  const error = project ? planEditError(project.status) : "Project not found.";
+
+  if (error) {
+    throw new DomainError(error);
+  }
 }
 
 /* Convert a CPM loop into a readable form error. */
@@ -313,6 +346,8 @@ export async function createPhase(projectId: string, input: unknown) {
   const data = phaseSchema.parse(input);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     const last = await tx.projectPhase.findFirst({
       where: { projectId },
       orderBy: { sortOrder: "desc" },
@@ -364,6 +399,8 @@ export async function createTask(projectId: string, input: unknown) {
   const data = taskSchema.parse(input);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     await assertPhase(tx, projectId, data.phaseId);
 
     const task = await tx.task.create({
@@ -396,6 +433,8 @@ export async function updateTask(
   const data = taskSchema.parse(input);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     const existing = await tx.task.findFirst({
       where: { id: taskId, projectId },
     });
@@ -428,7 +467,48 @@ export async function updateTask(
       );
     }
 
-    await tx.task.update({ where: { id: taskId }, data });
+    // G5: the PM cannot bypass an inspection by editing the plan.
+
+    const holdPointChanged = existing.requiresHoldPoint !== data.requiresHoldPoint;
+    const quantityChanged = existing.plannedQuantity !== data.plannedQuantity;
+
+    if (holdPointChanged || quantityChanged) {
+      const inspectionCount = await tx.inspection.count({ where: { taskId } });
+      const lockReason = holdPointLockReason({ ...existing, inspectionCount });
+
+      if (lockReason) {
+        throw new DomainError(lockReason, holdPointChanged ? "requiresHoldPoint" : "plannedQuantity");
+      }
+    }
+
+    // Keep percent and status consistent with the new plan values
+    // (e.g. a lower planned quantity can bring verified work to 100%).
+
+    const progressPercent = calculateTaskPercent({
+      plannedEffort: data.plannedEffort,
+      plannedQuantity: data.plannedQuantity,
+      verifiedQuantity: existing.verifiedQuantity,
+    });
+
+    const hasVerifiedWork = existing.verifiedQuantity > 0;
+    const isOpen =
+      existing.status === TaskStatus.NOT_STARTED || existing.status === TaskStatus.IN_PROGRESS;
+
+    const status =
+      isOpen && hasVerifiedWork
+        ? (statusAfterVerification(progressPercent, data.requiresHoldPoint) as TaskStatus)
+        : existing.status;
+
+    const now = new Date();
+    const actualFinish =
+      status === TaskStatus.COMPLETED && existing.status !== TaskStatus.COMPLETED
+        ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+        : existing.actualFinish;
+
+    await tx.task.update({
+      where: { id: taskId },
+      data: { ...data, progressPercent, status, actualFinish },
+    });
 
     await createAuditLog(
       {
@@ -442,6 +522,8 @@ export async function updateTask(
           changedFields,
           previousDurationDays: existing.durationDays,
           newDurationDays: data.durationDays,
+          previousStatus: existing.status,
+          newStatus: status,
         },
       },
       tx
@@ -462,6 +544,8 @@ export async function addDependency(projectId: string, input: unknown) {
 
   return prisma.$transaction(
     async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
       const tasks = await tx.task.findMany({
         where: { projectId, id: { in: [data.taskId, data.predecessorId] } },
         select: { id: true, name: true },
@@ -527,6 +611,8 @@ export async function removeDependency(
   const user = await requireProjectAccess(projectId, Permission.TASK_MANAGE);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     const dependency = await tx.taskDependency.findFirst({
       where: { id: dependencyId, successor: { projectId } },
       select: {
@@ -534,12 +620,34 @@ export async function removeDependency(
         successorId: true,
         predecessorId: true,
         successor: { select: { name: true } },
-        predecessor: { select: { name: true } },
+        predecessor: {
+          select: {
+            name: true,
+            requiresHoldPoint: true,
+            status: true,
+            progressPercent: true,
+            inspections: {
+              select: { result: true },
+              orderBy: { attempt: "desc" },
+              take: 1,
+            },
+          },
+        },
       },
     });
 
     if (!dependency) {
       return { changed: false };
+    }
+
+    // Removing the link must not unblock work behind a due or failed inspection.
+    const removalError = dependencyRemovalError({
+      ...dependency.predecessor,
+      lastResult: dependency.predecessor.inspections[0]?.result ?? null,
+    });
+
+    if (removalError) {
+      throw new DomainError(removalError);
     }
 
     await tx.taskDependency.delete({ where: { id: dependency.id } });
@@ -596,6 +704,8 @@ export async function setTaskSupervisor(projectId: string, input: unknown) {
   const data = supervisorSchema.parse(input);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     const task = await tx.task.findFirst({
       where: { id: data.taskId, projectId },
       select: { id: true, name: true, supervisorId: true },
@@ -681,6 +791,8 @@ export async function assignWorker(projectId: string, input: unknown) {
 
   return prisma.$transaction(
     async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
       const task = await assertCanAssign(tx, user, projectId, data.taskId);
 
       const worker = await assertActiveMember(
@@ -732,6 +844,8 @@ export async function unassignWorker(
   const user = await requireProjectAccess(projectId, Permission.TASK_ASSIGN);
 
   return prisma.$transaction(async (tx) => {
+    await assertPlanEditable(tx, projectId);
+
     const assignment = await tx.taskAssignment.findFirst({
       where: { id: assignmentId, task: { projectId } },
       select: {

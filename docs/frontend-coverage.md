@@ -52,11 +52,11 @@ Routes are relative to `/dashboard`.
 | S2 | M3 | Supervised Tasks | Supervisor | `/site/tasks` | Live + demo | Readiness column |
 | S3 | M3 | Verification | Supervisor | `/site/verification…` | Live | Verify, correct, reject, request evidence |
 | S4 | M3 | Daily Site Report | Supervisor | `/site/daily-reports` | Live + demo | "Received today" panel, Report Issue link; form unchanged |
-| S5 | M3/M9 | Issue / Delay Report | Supervisor | `/site/issues` | Demo | (earlier group) |
+| S5 | M3/M9 | Issue / Delay Report | Supervisor | `/site/issues` | **Live** | Saved in `SiteIssue`; supervisor resolves issues on supervised tasks |
 | W1 | M3 | My Tasks | Worker | `/site/my-tasks` | Live + demo | Readiness badge |
 | W2 | M3 | Submit Progress | Worker | `/site/my-tasks/[taskId]/submit` | Live | Up to 3 photos (D6) |
 | W3 | M3 | My Submissions | Worker | `/site/submissions` | Live | Filter, resubmit evidence |
-| W4 | M3/M9 | Issue Report | Worker | `/site/issues` | Demo | (earlier group) |
+| W4 | M3/M9 | Issue Report | Worker | `/site/issues` | **Live** | Worker reports on assigned tasks; sees own issues |
 | E4 | M10 | Notifications | All | `/notifications` + bell | Demo | (earlier group) |
 | R1 | M4 | Procurement Dashboard | Procurement | `/` | Demo | Shortages, approved MRs without PO, open POs (late in red), invoice mismatches, rate alerts — now from shared state |
 | R2 | M4 | Stock | Procurement; PM view | `/procurement/stock` | Demo | Ledger, issue/return/wastage/opening; receipts add RECEIVED movements |
@@ -171,9 +171,46 @@ Each demo module can later be replaced by a Prisma-backed service that returns t
 | M4 Procurement | Material, StockMovement, MaterialRequest, MRItem, Supplier, RateLog, PurchaseOrder, POItem, GoodsReceipt, GRNItem, Equipment, EquipmentAllocation | Ledger totals, MR approval, PO transitions, receipt posting (transaction: GRN + movements + PO status), rate alerts | `demo/procurement.ts` (stock, requests, POs, receipts, suppliers, rates, equipment) |
 | M5 CostTrace | BOQ, BOQItem, RateAnalysisLine, BudgetChange, SupplierInvoice, InvoiceItem, Payment, CostEntry (D5), ClientInvoice, ClientPayment | Lock and version BOQ, budget change approval, three-way match on insert, approval gate (MATCHED only), payment records, report queries | `demo/boq.ts`, `demo/cost-state.ts`, invoice and payment parts of `demo/procurement.ts`, `demo/cost-reports.ts`, cost and billing parts of `demo/project-records.ts` |
 | M7 Drawings | Drawing, DrawingVersion (+ file storage) | Upload with storage, dual approval, current version | Drawing parts of `demo/project-records.ts` |
-| M6 Quality | Inspection, InspectionItem, Defect, RFI | Checklist templates, auto result, defect resolution, RFI transitions | Quality and RFI parts of `demo/project-records.ts` |
+| M6 Quality | Inspection (**exists**, live for hold points), InspectionItem, Defect, RFI | Add checklist purposes/types and child tables to the existing `Inspection` model; defect resolution, RFI transitions | Quality and RFI parts of `demo/project-records.ts` |
 | M8 Readiness | Task readiness fields or a view | Same six checks as `demo/readiness.ts` against real tables | `demo/readiness.ts`, `demo/tasks.ts` |
-| M9 Delays | SiteIssue, DelayReport, DelayLink | Suggested links from POs, RFIs, equipment and predecessors | `demo/site-issues.ts`, delay parts of `demo/project-records.ts` |
+| M9 Delays | DelayReport, DelayLink (SiteIssue is live since the Module 2/3 completion) | Suggested links from POs, RFIs, equipment and predecessors | delay parts of `demo/project-records.ts` |
 | M10 Notifications | Notification | Events from the workflows above | `demo/notifications.ts` |
 
 The pure rule files (`lib/stock.ts`, `lib/boq.ts`, `lib/purchasing.ts`, `lib/project-rules.ts`) are framework-free and already tested, so the services can reuse them as they are.
+
+## Module 2/3 completion (feature/module-2-3-completion)
+
+Gaps found by comparing `main` (fddc28f) with the SRS, now closed with one migration
+(`20261230090000_complete_planning_site_reporting`):
+
+| Gap | What changed | Main files |
+|---|---|---|
+| G1 Plan approval and schedule baseline | PM approves the plan on the Schedule page: CPM dates copied to `Task.baselineStart/End`, `Project.baselineVersion` +1, Planning → Active. Re-baseline needs a reason. S-curve planned line and Gantt baseline bars use the baseline | `services/schedule.service.ts`, `components/tasks/plan-approval-panel.tsx`, `components/tasks/gantt-chart.tsx`, `services/progress.service.ts` |
+| G2 Project status rules | Site work only on Active projects (reviews and issues also On Hold); planning locked when Completed; Active needs a baseline; Completed needs all tasks completed | `lib/project-status-rules.ts` (+ tests) and the services |
+| G3 Actual dates | `Task.actualStart` (earliest verified work date), `Task.actualFinish` (day it reached 100%) | `services/verification.service.ts` |
+| G4 Forecast finish | Status-date forward pass (`calculateForecast`) on every read; Schedule page shows expected, baseline and forecast finish and a lateness warning | `lib/cpm.ts` (+ tests), `services/schedule.service.ts` |
+| G6 Site issues live | `SiteIssue` table, codes ISS-0001 per project, report and resolve with audit; PM sees and resolves on Site Reports | `services/site-issues.service.ts`, `actions/site-issue.actions.ts`, `components/site/issue-reports.tsx` |
+| G7 CORRECTED status | Corrected reports keep their own status and still count in progress | `verification.service.ts`, `constants/project.ts` |
+| G8 Work date window | Today or up to 2 days ago | `validations/progress.schema.ts` |
+| G9 Daily report fields | Work performed, weather, supervisor remarks | daily report schema, service, form, list |
+
+| G5 Hold-point inspection | New task status AWAITING_INSPECTION; `Inspection` table (one row per attempt, never edited); task supervisor records PASS / FAIL (reason required); PASS → COMPLETED with actual finish; FAIL → IN_PROGRESS, quantities unchanged; dependent tasks blocked until PASS; PM cannot unlock by removing the dependency or changing the hold-point flag or planned quantity | `lib/hold-point.ts` (+ tests), `services/inspections.service.ts`, `actions/inspection.actions.ts`, `components/tasks/hold-point-panel.tsx`, verification, submission and task services |
+
+Migrations: `20261230090000_complete_planning_site_reporting` (G1–G4, G6–G9) and
+`20261230120000_add_hold_point_inspections` (G5).
+
+### Why one `Inspection` table (no duplicate structure)
+
+The rest of Module 6 (checklists, defects, RFIs) is still demo-only. The hold-point
+inspection uses the table that Module 6 will own: `Inspection` with `purpose =
+HOLD_POINT`, attempt number, result, notes, failure reason, inspector and time.
+Module 6 will add more purposes or a type column and child tables (`InspectionItem`,
+`Defect`) to the same model instead of creating a second inspection table.
+
+### Automated checks
+
+| Check | Result |
+|---|---|
+| `npm test` (pure rules) | 71 tests pass |
+| `npm run test:integration` (real services + PostgreSQL `*_test` database) | 12 scenarios pass |
+| `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |

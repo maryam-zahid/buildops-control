@@ -66,7 +66,13 @@ async function SubmitContent({ params }: SubmitPageProps) {
         <ProgressBar value={task.progressPercent} label="Verified progress" />
       </Card>
 
-      <SubmitProgressForm task={task} />
+      {task.blockedReason ? (
+        <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm font-medium">
+          {task.blockedReason}
+        </p>
+      ) : (
+        <SubmitProgressForm task={task} />
+      )}
     </>
   );
 }

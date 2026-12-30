@@ -54,6 +54,9 @@ model User {
   verifiedReports      ProgressReport[]    @relation("ProgressReportVerifier")
   uploadedPhotos       ProgressPhoto[]     @relation("ProgressPhotoUploadedBy")
   dailySiteReports     DailySiteReport[]   @relation("DailySiteReportSupervisor")
+  reportedSiteIssues   SiteIssue[]         @relation("SiteIssueReporter")
+  resolvedSiteIssues   SiteIssue[]         @relation("SiteIssueResolver")
+  inspections          Inspection[]        @relation("InspectionInspector")
 
   // Indexes
   @@index([role])
@@ -134,6 +137,10 @@ model Project {
   clientId    String?
   createdById String
 
+  // Schedule baseline (set when the PM approves the plan)
+  baselineVersion Int       @default(0)
+  baselineSetAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -145,6 +152,8 @@ model Project {
   phases       ProjectPhase[]
   tasks        Task[]
   dailyReports DailySiteReport[]
+  siteIssues   SiteIssue[]
+  inspections  Inspection[]
 
   @@index([status])
   @@index([clientId])
@@ -200,6 +209,8 @@ enum TaskPriority {
 enum TaskStatus {
   NOT_STARTED
   IN_PROGRESS
+  // 100% verified, waiting for the required hold-point inspection
+  AWAITING_INSPECTION
   COMPLETED
 }
 
@@ -245,6 +256,14 @@ model Task {
   plannedStart DateTime? @db.Date
   plannedEnd   DateTime? @db.Date
 
+  // Approved schedule baseline (planned vs actual, S-curve)
+  baselineStart DateTime? @db.Date
+  baselineEnd   DateTime? @db.Date
+
+  // Actual dates from verified work
+  actualStart  DateTime? @db.Date
+  actualFinish DateTime? @db.Date
+
   // Execution (verified progress only)
   status           TaskStatus @default(NOT_STARTED)
   verifiedQuantity Float      @default(0)
@@ -260,6 +279,8 @@ model Task {
   successors   TaskDependency[] @relation("DependencyPredecessor")
   assignments  TaskAssignment[]
   reports      ProgressReport[]
+  siteIssues   SiteIssue[]
+  inspections  Inspection[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -306,6 +327,7 @@ model TaskAssignment {
 enum ProgressReportStatus {
   SUBMITTED
   VERIFIED
+  CORRECTED
   REJECTED
   EVIDENCE_REQUESTED
 }
@@ -365,6 +387,9 @@ model DailySiteReport {
   materialNote  String?
   equipmentNote String?
   issues        String?
+  workPerformed String?
+  weather       String?
+  remarks       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -375,4 +400,98 @@ model DailySiteReport {
   @@unique([projectId, supervisorId, reportDate])
   @@index([supervisorId])
   @@map("daily_site_reports")
+}
+
+// ==========================================
+// MODULE 3: SITE ISSUE REPORTS
+// ==========================================
+
+enum SiteIssueType {
+  DELAY
+  EQUIPMENT_BREAKDOWN
+  SHORTAGE
+  OTHER
+}
+
+enum SiteIssueStatus {
+  OPEN
+  RESOLVED
+}
+
+model SiteIssue {
+  id                 String          @id @default(cuid())
+  projectId          String
+  code               String
+  taskId             String?
+  type               SiteIssueType
+  description        String
+  equipmentName      String?
+  estimatedDelayDays Int?
+  status             SiteIssueStatus @default(OPEN)
+  reportedById       String
+  resolvedById       String?
+  resolvedAt         DateTime?
+  resolutionNote     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task       Task?   @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  reportedBy User    @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  resolvedBy User?   @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, code])
+  @@index([taskId])
+  @@index([status])
+  @@index([reportedById])
+  @@map("site_issues")
+}
+
+// ==========================================
+// INSPECTIONS (MODULE 6 table; hold point is live)
+// One row per inspection attempt, never updated or deleted, so the
+// table is also the re-inspection history. The rest of Module 6
+// (checklist items, defects, RFIs) is demo-only for now and will add
+// child tables and purposes to this same model.
+// ==========================================
+
+enum InspectionPurpose {
+  HOLD_POINT
+}
+
+enum InspectionResult {
+  PASS
+  FAIL
+}
+
+model Inspection {
+  id            String            @id @default(cuid())
+  projectId     String
+  taskId        String
+  code          String
+  purpose       InspectionPurpose @default(HOLD_POINT)
+  attempt       Int
+  result        InspectionResult
+  notes         String?
+  failureReason String?
+  inspectorId   String
+  inspectedAt   DateTime          @default(now())
+
+  // Task progress at the time of inspection (verified progress is kept
+  // separate; inspection never changes quantities).
+  verifiedQuantityAtInspection Float
+  progressPercentAtInspection  Float
+
+  createdAt DateTime @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  inspector User    @relation("InspectionInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, code])
+  @@unique([taskId, purpose, attempt])
+  @@index([taskId])
+  @@index([inspectorId])
+  @@map("inspections")
 }

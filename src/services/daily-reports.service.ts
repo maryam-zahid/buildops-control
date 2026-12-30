@@ -1,11 +1,12 @@
 import "server-only";
 
-import { Role } from "@/generated/prisma/enums";
+import { ProjectStatus, Role } from "@/generated/prisma/enums";
 
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { hasProjectAccess } from "@/lib/project-access";
+import { siteActivityError } from "@/lib/project-status-rules";
 
 import { Permission } from "@/constants/permissions";
 
@@ -34,6 +35,9 @@ export async function getDailyReports() {
         materialNote: true,
         equipmentNote: true,
         issues: true,
+        workPerformed: true,
+        weather: true,
+        remarks: true,
         updatedAt: true,
         project: { select: { name: true } },
       },
@@ -43,7 +47,11 @@ export async function getDailyReports() {
 
     user.role === Role.SITE_SUPERVISOR
       ? prisma.project.findMany({
-          where: { members: { some: { userId: user.id } } },
+          // Daily reports are saved for active projects only.
+          where: {
+            members: { some: { userId: user.id } },
+            status: ProjectStatus.ACTIVE,
+          },
           select: { id: true, name: true },
           orderBy: { name: "asc" },
         })
@@ -59,6 +67,9 @@ export async function getDailyReports() {
     materialNote: report.materialNote,
     equipmentNote: report.equipmentNote,
     issues: report.issues,
+    workPerformed: report.workPerformed,
+    weather: report.weather,
+    remarks: report.remarks,
     updatedAt: report.updatedAt.toISOString(),
   }));
 
@@ -78,6 +89,17 @@ export async function saveDailyReport(input: unknown) {
     throw new DomainError("Select one of your projects.", "projectId");
   }
 
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: data.projectId },
+    select: { status: true },
+  });
+
+  const statusError = siteActivityError(project.status, "DAILY_REPORT");
+
+  if (statusError) {
+    throw new DomainError(statusError, "projectId");
+  }
+
   return prisma.$transaction(async (tx) => {
     const key = {
       projectId: data.projectId,
@@ -95,6 +117,9 @@ export async function saveDailyReport(input: unknown) {
       materialNote: data.materialNote,
       equipmentNote: data.equipmentNote,
       issues: data.issues,
+      workPerformed: data.workPerformed,
+      weather: data.weather,
+      remarks: data.remarks,
     };
 
     const report = await tx.dailySiteReport.upsert({

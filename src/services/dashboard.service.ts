@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { calculateWeightedPercent } from "@/lib/progress";
+import { countedReportStatuses } from "@/constants/project";
 
 /* ========================================
    ROLE DASHBOARD SUMMARIES
@@ -158,7 +159,7 @@ export async function getWorkerSummary() {
       }),
 
       prisma.progressReport.count({
-        where: { workerId: user.id, status: ProgressReportStatus.VERIFIED },
+        where: { workerId: user.id, status: { in: countedReportStatuses } },
       }),
     ]);
 

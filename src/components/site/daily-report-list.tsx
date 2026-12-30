@@ -42,9 +42,12 @@ export default function DailyReportList({
 
           <dl className="space-y-2 text-sm">
             {[
+              { label: "Work Performed", value: report.workPerformed },
               { label: "Material Usage", value: report.materialNote },
               { label: "Equipment Usage", value: report.equipmentNote },
               { label: "Issues and Delays", value: report.issues },
+              { label: "Weather", value: report.weather },
+              { label: "Supervisor Remarks", value: report.remarks },
             ].map((item) => (
               <div key={item.label}>
                 <dt className="app-description">{item.label}</dt>

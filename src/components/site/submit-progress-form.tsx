@@ -9,15 +9,13 @@ import FormField from "@/components/ui/form-field";
 import FormMessage from "@/components/ui/form-message";
 import PhotoInput from "@/components/site/photo-input";
 import { useFormFields } from "@/hooks/use-form-fields";
+import { addDays, todayInPakistan } from "@/lib/dates";
+import { MAX_WORK_DATE_AGE_DAYS } from "@/validations/progress.schema";
 
 import type { ActionState } from "@/types/action.types";
 import type { SubmissionTask } from "@/types/progress.types";
 
 const initialState: ActionState = { success: false, message: "" };
-
-function todayInPakistan() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
-}
 
 export default function SubmitProgressForm({ task }: { task: SubmissionTask }) {
   const [state, formAction, pending] = useActionState(
@@ -41,8 +39,8 @@ export default function SubmitProgressForm({ task }: { task: SubmissionTask }) {
         <legend className="app-section-title mb-4">Work Completed</legend>
 
         <div className="app-form-grid">
-          <FormField name="workDate" label="Work Date" required errors={errors.workDate}>
-            <input type="date" required max={todayInPakistan()} className="app-input" {...bind("workDate")} />
+          <FormField name="workDate" label="Work Date" required description={`Today or up to ${MAX_WORK_DATE_AGE_DAYS} days ago.`} errors={errors.workDate}>
+            <input type="date" required min={addDays(todayInPakistan(), -MAX_WORK_DATE_AGE_DAYS)} max={todayInPakistan()} className="app-input" {...bind("workDate")} />
           </FormField>
 
           <FormField

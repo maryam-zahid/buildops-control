@@ -53,6 +53,12 @@ async function SupervisedTasksContent() {
             tone: "warning",
           },
           {
+            label: "Awaiting Inspection",
+            value: tasks.filter((task) => task.status === "AWAITING_INSPECTION").length,
+            description: "100% verified; record PASS or FAIL",
+            tone: "warning",
+          },
+          {
             label: "Without Workers",
             value: tasks.filter((task) => task.activeWorkers === 0 && task.status !== "COMPLETED").length,
             description: "Open tasks nobody is assigned to",
@@ -69,10 +75,17 @@ async function SupervisedTasksContent() {
       ) : (
         <SiteTaskList
           tasks={tasks}
-          action={(task) => ({
-            href: `/dashboard/projects/${task.projectId}/tasks/${task.id}`,
-            label: "Manage Task",
-          })}
+          action={(task) =>
+            task.status === "AWAITING_INSPECTION"
+              ? {
+                  href: `/dashboard/projects/${task.projectId}/tasks/${task.id}#hold-point-inspection`,
+                  label: "Record Inspection",
+                }
+              : {
+                  href: `/dashboard/projects/${task.projectId}/tasks/${task.id}`,
+                  label: "Manage Task",
+                }
+          }
         />
       )}
     </div>

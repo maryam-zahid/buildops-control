@@ -11,8 +11,9 @@ import type { PhaseWithTasks } from "@/types/task.types";
    GANTT CHART (no chart library)
    Bars use the CPM early start / early finish (days from project start).
    Critical tasks use the danger colour; the amber fill inside each bar is
-   supervisor-verified progress only. Week / month zoom changes only
-   the scale (frontend only).
+   supervisor-verified progress only. The thin grey bar under a task is
+   the approved baseline (when the plan has been approved).
+   Week / month zoom changes only the scale (frontend only).
 ======================================== */
 
 type GanttChartProps = {
@@ -33,16 +34,29 @@ export default function GanttChart({
   const [zoom, setZoom] = useState<keyof typeof DAY_WIDTHS>("WEEK");
   const DAY_WIDTH = DAY_WIDTHS[zoom];
   const tasks = phases.flatMap((phase) => phase.tasks);
+  const start = new Date(projectStart).getTime();
+
+  // Baseline dates are calendar dates; convert to day offsets.
+  const baselineOf = (task: (typeof tasks)[number]) => {
+    if (!task.baselineStart || !task.baselineEnd) {
+      return null;
+    }
+
+    const from = Math.round((new Date(task.baselineStart).getTime() - start) / DAY);
+    const to = Math.round((new Date(task.baselineEnd).getTime() - start) / DAY) + 1;
+
+    return { from, to };
+  };
 
   const totalDays = Math.max(
     7,
-    ...tasks.map((task) => task.earlyFinish ?? 0)
+    ...tasks.map((task) => task.earlyFinish ?? 0),
+    ...tasks.map((task) => baselineOf(task)?.to ?? 0)
   );
 
   const weeks = Math.ceil(totalDays / 7);
   const trackWidth = weeks * 7 * DAY_WIDTH;
 
-  const start = new Date(projectStart).getTime();
   const [today] = useState(() => {
     const now = new Date();
     return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -131,6 +145,7 @@ export default function GanttChart({
             {phase.tasks.map((task) => {
               const left = (task.earlyStart ?? 0) * DAY_WIDTH;
               const width = Math.max(DAY_WIDTH / 2, task.durationDays * DAY_WIDTH);
+              const baseline = baselineOf(task);
 
               return (
                 <div key={task.id} className="flex border-b border-border last:border-b-0">
@@ -175,6 +190,17 @@ export default function GanttChart({
                         style={{ width: `${task.progressPercent}%` }}
                       />
                     </div>
+
+                    {baseline && (
+                      <div
+                        className="absolute bottom-2 h-1.5 rounded-sm border border-muted bg-muted/40"
+                        style={{
+                          left: Math.max(0, baseline.from) * DAY_WIDTH,
+                          width: Math.max(DAY_WIDTH / 2, (baseline.to - baseline.from) * DAY_WIDTH),
+                        }}
+                        title={`Baseline: ${formatDate(task.baselineStart)} to ${formatDate(task.baselineEnd)}`}
+                      />
+                    )}
                   </div>
                 </div>
               );

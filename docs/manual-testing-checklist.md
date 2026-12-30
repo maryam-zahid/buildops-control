@@ -120,13 +120,8 @@ Every demo screen shows a blue **DEMO** banner. Nothing on these screens is save
 - [ ] Notifications page: Type and Status filters, result count, Reset Filters, Mark as read, Mark All as Read.
 - [ ] Worker, supervisor, PM, procurement, architect and client each see notifications meant for their role only.
 
-### Issue Reports (S5 supervisor, W4 worker)
-- [ ] Supervisor and worker see **Issue Reports** under Site Work; the administrator does not.
-- [ ] The Task list contains only the user's real tasks (supervised tasks or assigned tasks).
-- [ ] Supervisor can choose Delay (asks for days) and Equipment breakdown (asks for equipment); the worker cannot choose Delay.
-- [ ] Submitting with empty fields shows field errors; a valid issue appears at the top of the list with an "Open" status and a "Nothing was saved" message.
-- [ ] Opening /dashboard/site/issues as administrator shows the role notice.
-- [ ] Mobile (390 px): form fields stack, buttons are full width, issues show as cards.
+### Issue Reports (S5 supervisor, W4 worker) — LIVE since Part K
+See Part K4.
 
 ### BOQ and Estimated Cost (K1, B1–B7, K2) — shared demo state
 Open a project → **BOQ and Estimated Cost** (PM, supervisor, procurement and admin who are members).
@@ -251,5 +246,59 @@ npx tsc --noEmit
 npx eslint .
 npm run build
 ```
-- [ ] `npm test` passes **53 tests** (BOQ, CPM, progress, stock, purchasing, project rules and demo data consistency).
+- [ ] `npm test` passes **71 tests** (BOQ, CPM, forecast, progress, project status rules, hold point, stock, purchasing, project rules and demo data consistency).
 - [ ] TypeScript, ESLint and the production build finish without errors.
+
+---
+
+## Part K — Module 2/3 completion (feature/module-2-3-completion)
+
+Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds migrations `20261230090000_complete_planning_site_reporting` and `20261230120000_add_hold_point_inspections`).
+
+### K1 Plan approval and baseline (PM)
+- [ ] New project (Planning): Schedule page shows "Plan Approval", the four date cards and "Not approved" for the baseline finish.
+- [ ] A task without a supervisor: the panel lists "Assign a site supervisor to: …" and the button is disabled.
+- [ ] Assign supervisors to all tasks → "Approve plan and set baseline" → success message; project status is Active; grey baseline bars appear under the Gantt bars; audit log has PLAN_APPROVED.
+- [ ] Change a task duration: the coloured bar moves, the grey baseline bar does not; Progress page says "The planned line is the approved baseline".
+- [ ] "Set baseline v2" without a reason → field error; with a reason → v2; audit log PLAN_REBASELINED with the reason.
+- [ ] Supervisor, worker and client see the panel text but no button.
+
+### K2 Project status rules
+- [ ] Edit Project: Planning → Active without approval → error under Project Status.
+- [ ] Active → Completed with unfinished tasks → error with the count. Active → Planning after approval → error.
+- [ ] Project On Hold: worker submit → error "only while the project is active"; supervisor can still verify a submitted report; daily report project list hides the project.
+- [ ] Completed project: adding a phase, task, dependency or worker → error "plan can no longer be changed".
+
+### K3 Progress, actual dates and forecast
+- [ ] Worker work date older than 2 days → field error; the date picker allows today and the 2 days before.
+- [ ] Supervisor "Correct" → report shows **Corrected** (green) for the worker and on Site Reports; it counts in the Verified card and in progress.
+- [ ] First verification sets the task's actual start; verifying to 100% sets actual finish (check in the database or audit metadata).
+- [ ] Schedule: if work is behind, Forecast Finish moves past the plan and "Against Expected" shows the days late with a red alert when past the expected completion.
+
+### K4 Site issues (LIVE)
+- [ ] Worker: Issue Reports lists only assigned tasks; Delay asks for days; Equipment breakdown asks for the equipment name; description under 10 characters → error.
+- [ ] Valid issue → "ISS-0001 reported" message; the issue stays after a page refresh (saved).
+- [ ] Supervisor sees the worker's issue on a supervised task with a **Resolve** button; resolving needs a note of 5+ characters; the card then shows who resolved it and when.
+- [ ] PM: project Site Reports shows the "Open Site Issues" card and the issue list with Resolve; Admin sees the list without Resolve.
+- [ ] A worker of another task cannot report on this task (not listed; a forged request returns "Select one of your own tasks").
+- [ ] Project in Planning: reporting an issue → error.
+
+### K5 Daily site report fields
+- [ ] Work Performed, Weather and Supervisor Remarks save, show in Recent Reports and on the PM's Site Reports page.
+
+### K6 Hold-point inspection (G5)
+Set up: task A "Footing steel" with **Hold-point inspection: Required**, task B "Site clearing" without it, task C "Foundation pour" depending on A. Same supervisor on all three.
+- [ ] B: verify to 100% → status **Completed** (unchanged behaviour), no inspection panel on its Task Details.
+- [ ] Worker tries to submit on C while A is not passed → page shows "blocked until the hold-point inspection passes for: Footing steel"; a forged submit is refused.
+- [ ] A: verify to 100% (one report corrected) → status **Awaiting Inspection**; worker's My Tasks hides Submit Progress; Supervised Tasks shows the "Awaiting Inspection" card and a **Record Inspection** button.
+- [ ] Another supervisor, the PM, the admin and the worker see the panel and history but no form.
+- [ ] Task supervisor: FAIL without a reason → field error. FAIL with a reason → "back In Progress"; verified quantity and 100% bar unchanged; history shows INS-0001 FAIL with reason, inspector and time.
+- [ ] After FAIL: worker cannot add quantity; C still blocked; PM: removing the A → C dependency, unticking the hold point or changing A's planned quantity → error; marking the project Completed → error.
+- [ ] Re-inspection PASS (attempt 2) → A **Completed**, Actual Finish = today; C can now receive progress; a third inspection on A → "already passed".
+- [ ] Audit log shows INSPECTION_FAILED and INSPECTION_PASSED with attempt and reason.
+- [ ] Mobile 390 px: PASS / FAIL options stack, buttons full width, history readable.
+
+### K7 Automated checks
+- [ ] `npm test` passes 71 tests.
+- [ ] `npm run test:integration` against a database whose name ends with `_test` (migrations applied) passes 12 scenarios; against any other database it refuses to run.
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.

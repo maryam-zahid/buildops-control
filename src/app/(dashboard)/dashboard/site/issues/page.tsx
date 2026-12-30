@@ -6,19 +6,19 @@ import { requirePagePermission } from "@/lib/permissions";
 import { Permission } from "@/constants/permissions";
 import { getMyTasks } from "@/services/progress-reports.service";
 import { getSupervisedTasks } from "@/services/verification.service";
-import { getDemoSiteIssues } from "@/demo/site-issues";
+import { getMySiteIssues } from "@/services/site-issues.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
-import DemoDataNotice from "@/components/demo/demo-data-notice";
 import IssueReports from "@/components/site/issue-reports";
 import RoleNotice from "@/components/site/role-notice";
 
 import type { IssueTaskOption } from "@/types/site-issue.types";
 
-/* S5 (Site Supervisor) and W4 (Worker): site issue and delay reports.
-   The task list is real; issues are demo data until SiteIssue exists. */
+/* S5 (Site Supervisor) and W4 (Worker): site issue reports (LIVE).
+   Issues are saved in the SiteIssue table; the PM sees them on the
+   project's Site Reports page. */
 
 async function IssueReportsContent() {
   const user = await requirePagePermission(Permission.SITE_ISSUE_REPORT);
@@ -38,6 +38,8 @@ async function IssueReportsContent() {
     );
   }
 
+  const issuesPromise = getMySiteIssues();
+
   const tasks: IssueTaskOption[] = isSupervisor
     ? (await getSupervisedTasks()).map((task) => ({
         id: task.id,
@@ -56,18 +58,15 @@ async function IssueReportsContent() {
         title="Issue Reports"
         description={
           isSupervisor
-            ? "Report delays, equipment breakdowns and shortages that affect the tasks you supervise."
+            ? "Report delays, equipment breakdowns and shortages on the tasks you supervise, and resolve them when fixed."
             : "Tell your supervisor about a problem on your task."
         }
       />
 
-      <DemoDataNotice message="Demo data. Your task list is real, but reported issues are not saved or sent yet." />
-
       <IssueReports
-        initialIssues={getDemoSiteIssues()}
+        issues={await issuesPromise}
         tasks={tasks}
-        reporterName={`${user.firstName} ${user.lastName}`}
-        canReportDelays={isSupervisor}
+        listTitle={isSupervisor ? "Issues on Your Tasks" : "My Reported Issues"}
       />
     </div>
   );

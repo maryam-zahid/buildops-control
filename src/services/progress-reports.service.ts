@@ -3,7 +3,6 @@ import "server-only";
 import {
   ProgressReportStatus,
   Role,
-  TaskStatus,
 } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -11,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { remainingQuantity } from "@/lib/progress";
+import { siteActivityError } from "@/lib/project-status-rules";
+import { dependentWorkError, submissionBlockedReason } from "@/lib/hold-point";
 import {
   getStorage,
   validatePhotoFiles,
@@ -198,9 +199,29 @@ export async function getTaskForSubmission(
     return null;
   }
 
+  // Same checks as submitProgress, shown before the form.
+  const rules = await prisma.task.findUniqueOrThrow({
+    where: { id: task.id },
+    select: {
+      status: true,
+      requiresHoldPoint: true,
+      progressPercent: true,
+      project: { select: { status: true } },
+      predecessors: {
+        select: { predecessor: { select: { name: true, requiresHoldPoint: true, status: true } } },
+      },
+    },
+  });
+
+  const blockedReason =
+    submissionBlockedReason(rules) ??
+    siteActivityError(rules.project.status, "SUBMIT_PROGRESS") ??
+    dependentWorkError(rules.predecessors.map((item) => item.predecessor));
+
   return {
     ...toWorkerTaskItem(task),
     remainingQuantity: remainingQuantity(task),
+    blockedReason,
   };
 }
 
@@ -268,6 +289,12 @@ export async function submitProgress(input: unknown, files: File[]) {
       plannedEffort: true,
       verifiedQuantity: true,
       supervisorId: true,
+      requiresHoldPoint: true,
+      progressPercent: true,
+      project: { select: { status: true } },
+      predecessors: {
+        select: { predecessor: { select: { name: true, requiresHoldPoint: true, status: true } } },
+      },
     },
   });
 
@@ -275,8 +302,27 @@ export async function submitProgress(input: unknown, files: File[]) {
     throw new DomainError("You are not assigned to this task.");
   }
 
-  if (task.status === TaskStatus.COMPLETED) {
-    throw new DomainError("This task is already completed.");
+  const statusError = siteActivityError(task.project.status, "SUBMIT_PROGRESS");
+
+  if (statusError) {
+    throw new DomainError(statusError);
+  }
+
+  // Completed, awaiting inspection, or failed inspection at 100%:
+  // no new quantity (prevents duplicate quantities during correction).
+  const blockedReason = submissionBlockedReason(task);
+
+  if (blockedReason) {
+    throw new DomainError(blockedReason);
+  }
+
+  // Dependent work waits for hold-point predecessors to pass.
+  const dependentError = dependentWorkError(
+    task.predecessors.map((item) => item.predecessor)
+  );
+
+  if (dependentError) {
+    throw new DomainError(dependentError);
   }
 
   if (!task.supervisorId) {
@@ -355,11 +401,22 @@ export async function addEvidence(input: unknown, files: File[]) {
 
   const report = await prisma.progressReport.findFirst({
     where: { id: data.reportId, workerId: user.id },
-    select: { id: true, status: true, note: true, task: { select: { name: true, projectId: true } } },
+    select: {
+      id: true,
+      status: true,
+      note: true,
+      task: { select: { name: true, projectId: true, project: { select: { status: true } } } },
+    },
   });
 
   if (!report) {
     throw new DomainError("Submission not found.");
+  }
+
+  const statusError = siteActivityError(report.task.project.status, "SUBMIT_PROGRESS");
+
+  if (statusError) {
+    throw new DomainError(statusError);
   }
 
   if (report.status !== ProgressReportStatus.EVIDENCE_REQUESTED) {
