@@ -10,9 +10,10 @@
      4 Drawing approved             not evaluated (Module 7 is demo)
      5 Inspection                   LIVE for hold-point inspections
      6 No blocking RFI              not evaluated (Module 6 RFIs are demo)
-   Warnings (AT RISK, never BLOCKED): open site issues, planned start
-   already passed, predecessor forecast later than the planned start,
-   schedule not calculated.
+   Warnings (AT RISK, never BLOCKED): potential schedule issue (SRS 6.8:
+   a predecessor's forecast finish is after the task's planned start, or
+   the task is critical and a predecessor is behind its planned progress),
+   schedule not calculated, open site issues, planned start already passed.
 
    BLOCKED  = at least one check is blocked.
    AT_RISK  = nothing blocked, but a check or warning carries a risk.
@@ -46,6 +47,7 @@ export type WarningKey =
   | "SITE_ISSUE"
   | "START_PASSED"
   | "PREDECESSOR_FORECAST"
+  | "PREDECESSOR_BEHIND"
   | "NO_SCHEDULE";
 
 export type EvidenceKind = "TASK" | "SITE_ISSUE" | "INSPECTION" | "ASSIGNMENT";
@@ -87,6 +89,8 @@ export type ReadinessPredecessor = {
   lastInspectionResult: "PASS" | "FAIL" | null;
   /* Exclusive finish offset (days from project start) from the forecast. */
   forecastFinish: number | null;
+  /* Progress the plan expects by today (0-100), or null when not scheduled. */
+  plannedPercent: number | null;
 };
 
 export type ReadinessIssue = {
@@ -104,6 +108,7 @@ export type ReadinessInput = {
     status: TaskStatusValue;
     /* Day offset of the planned (CPM) start; null when not scheduled. */
     plannedStart: number | null;
+    isCritical: boolean;
     supervisorName: string | null;
     activeWorkerCount: number;
     drawingReference: string | null;
@@ -320,6 +325,25 @@ export function readinessWarnings(input: ReadinessInput): WarningResult[] {
     }
   }
 
+  // SRS 6.8: "ya task critical hai aur predecessor apni planned progress se peeche hai".
+  if (task.isCritical) {
+    for (const predecessor of input.predecessors) {
+      if (predecessor.status === "COMPLETED" || predecessor.plannedPercent === null) {
+        continue;
+      }
+
+      const gap = Math.round((predecessor.plannedPercent - predecessor.progressPercent) * 10) / 10;
+
+      if (gap > 0) {
+        warnings.push({
+          key: "PREDECESSOR_BEHIND",
+          detail: `This task is critical and ${predecessor.name} is behind its planned progress (${predecessor.progressPercent}% verified, ${predecessor.plannedPercent}% planned by today).`,
+          evidence: [{ kind: "TASK", id: predecessor.id, label: predecessor.name, detail: `${gap} points behind plan` }],
+        });
+      }
+    }
+  }
+
   return warnings;
 }
 
@@ -398,6 +422,26 @@ export function evaluateTaskReadiness(input: ReadinessInput): ReadinessResult {
     fullyReady: status === "READY" && notEvaluatedCount === 0,
     label: readinessLabel(status, notEvaluatedCount),
   };
+}
+
+/* Progress the plan expects for one task by a day offset (linear over its
+   planned days; same rule as the S-curve's planned line). */
+
+export function plannedPercentByDay(
+  plannedStart: number | null,
+  plannedFinish: number | null,
+  dayOffset: number
+): number | null {
+  if (plannedStart === null || plannedFinish === null) {
+    return null;
+  }
+
+  // Count today as worked: by the end of today the plan expects that much.
+  const elapsed = dayOffset + 1 - plannedStart;
+  const duration = Math.max(1, plannedFinish - plannedStart);
+  const percent = Math.min(100, Math.max(0, (elapsed / duration) * 100));
+
+  return Math.round(percent * 10) / 10;
 }
 
 /* Look-ahead (SRS 6.8 section 7): tasks that are not started and whose

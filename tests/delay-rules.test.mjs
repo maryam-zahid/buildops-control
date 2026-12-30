@@ -122,3 +122,8 @@ test("evidence changes compare the snapshot with the record now", () => {
   assert.deepEqual(evidenceChanges({ status: "OPEN" }, { status: "OPEN" }), []);
   assert.deepEqual(evidenceChanges({ status: "OPEN" }, null), [{ field: "record", before: "present", after: "no longer found" }]);
 });
+
+test("a predecessor behind plan suggests an incomplete-predecessor cause", () => {
+  const behind = { status: "AT_RISK", summary: "", checks: [], warnings: [{ key: "PREDECESSOR_BEHIND", detail: "", evidence: [{ kind: "TASK", id: "p9", label: "PCC", detail: "20 points behind plan" }] }] };
+  assert.deepEqual(suggestDelayCauses("t1", behind).map((s) => [s.key, s.causeType]), [["TASK:p9", "INCOMPLETE_PREDECESSOR"]]);
+});

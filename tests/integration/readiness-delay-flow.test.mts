@@ -35,7 +35,7 @@ const project = await prisma.project.create({ data: { name: "Ali Residency", typ
 for (const u of [pm, sup, worker, worker2]) await prisma.projectMember.create({ data: { projectId: project.id, userId: u.id, addedById: admin.id } });
 const pid = project.id;
 
-const ids = { steel: "", pour: "", tank: "", walls: "" };
+const ids: Record<string, string> = { steel: "", pour: "", tank: "", walls: "" };
 const photo = () => [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1])], "p.jpg", { type: "image/jpeg" })];
 
 async function submitAndVerify(taskId: string, qty: number) {
@@ -370,6 +370,43 @@ test("TC-136 unavailable data never becomes a delay cause", async () => {
   const pour = (await svc.getDelayReportOptions()).tasks.find((t) => t.id === ids.pour);
   // Materials and RFI are not evaluated: nothing is suggested from them.
   assert.deepEqual(pour?.suggestions, []);
+});
+
+test("TC-137 completed predecessor without actual dates (completed before G3) does not disturb readiness", async () => {
+  as(pm);
+  const phase = await prisma.projectPhase.findFirstOrThrow({ where: { projectId: pid } });
+  const f = (name: string, days: string) => ({ phaseId: phase.id, name, floor: "", zone: "", priority: "MEDIUM", durationDays: days, plannedEffort: days, plannedQuantity: "", unit: "", requiresHoldPoint: "", drawingReference: "" });
+  const legacy = await svc.createTask(pid, f("Site clearing (old)", "2"));
+  const next = await svc.createTask(pid, f("Setting out", "1"));
+  await svc.addDependency(pid, { taskId: next.id, predecessorId: legacy.id });
+  await svc.setTaskSupervisor(pid, { taskId: next.id, supervisorId: sup.id });
+  // Simulate data from before the actual-date columns: completed, no dates.
+  await prisma.task.update({ where: { id: legacy.id }, data: { status: "COMPLETED", progressPercent: 100, actualStart: null, actualFinish: null } });
+
+  const setting = (await svc.getProjectReadiness(pid)).rows.find((r) => r.taskId === next.id);
+  assert.equal(check(setting, "PREDECESSORS")?.state, "OK");
+  assert.equal(setting?.readiness.warnings.length, 0);
+  assert.equal(setting?.readiness.label, "Live checks passed · 2 not evaluated");
+  ids.setting = next.id;
+});
+
+test("TC-138 critical task whose predecessor is behind its planned progress is at risk", async () => {
+  as(pm);
+  const phase = await prisma.projectPhase.findFirstOrThrow({ where: { projectId: pid } });
+  const f = (name: string, days: string) => ({ phaseId: phase.id, name, floor: "", zone: "", priority: "MEDIUM", durationDays: days, plannedEffort: days, plannedQuantity: "", unit: "", requiresHoldPoint: "", drawingReference: "" });
+  const long = await svc.createTask(pid, f("Boundary wall", "10"));
+  const gate = await svc.createTask(pid, f("Main gate", "1"));
+  await svc.addDependency(pid, { taskId: gate.id, predecessorId: long.id });
+  for (const id of [long.id, gate.id]) await svc.setTaskSupervisor(pid, { taskId: id, supervisorId: sup.id });
+  // Boundary wall started today (offset 0), 0% verified, 10% planned by end of today.
+  await prisma.task.update({ where: { id: long.id }, data: { status: "IN_PROGRESS" } });
+
+  const gateRow = (await svc.getProjectReadiness(pid)).rows.find((r) => r.taskId === gate.id);
+  assert.equal(gateRow?.isCritical, true);
+  assert.equal(gateRow?.readiness.status, "BLOCKED"); // predecessor not complete (condition 1)
+  const behind = gateRow?.readiness.warnings.find((w) => w.key === "PREDECESSOR_BEHIND");
+  assert.match(behind?.detail ?? "", /Boundary wall is behind its planned progress \(0% verified, 10% planned by today\)/);
+  assert.equal(behind?.evidence[0].id, long.id);
 });
 
 test.after(async () => { await prisma.$disconnect(); });

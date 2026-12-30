@@ -6,18 +6,19 @@ import {
   combineStatus,
   countNotEvaluated,
   readinessLabel,
+  plannedPercentByDay,
   isInLookAhead,
   READINESS_LOOK_AHEAD_DAYS,
 } from "../src/lib/readiness-engine.ts";
 
 const pred = (extra = {}) => ({
   id: "p1", name: "Footing steel", status: "COMPLETED", progressPercent: 100,
-  requiresHoldPoint: false, lastInspectionResult: null, forecastFinish: 8, ...extra,
+  requiresHoldPoint: false, lastInspectionResult: null, forecastFinish: 8, plannedPercent: null, ...extra,
 });
 
 const input = (task = {}, rest = {}) => ({
   task: {
-    id: "t1", name: "Foundation pour", status: "NOT_STARTED", plannedStart: 10,
+    id: "t1", name: "Foundation pour", status: "NOT_STARTED", plannedStart: 10, isCritical: false,
     supervisorName: "Usman", activeWorkerCount: 2, drawingReference: null, lastInspection: null, ...task,
   },
   predecessors: [pred()],
@@ -153,4 +154,39 @@ test("look-ahead window (SRS 6.8): only not-started tasks starting within 14 day
   assert.equal(isInLookAhead("NOT_STARTED", 15, 0), false);
   assert.equal(isInLookAhead("NOT_STARTED", null, 0), true);
   assert.equal(isInLookAhead("COMPLETED", 0, 0), false);
+});
+
+test("potential schedule issue (SRS 6.8): critical task with a predecessor behind its planned progress", () => {
+  const behind = pred({ status: "IN_PROGRESS", progressPercent: 40, plannedPercent: 75, forecastFinish: 9 });
+  const critical = evaluateTaskReadiness(input({ isCritical: true }, { predecessors: [behind] }));
+  const warning = critical.warnings.find((w) => w.key === "PREDECESSOR_BEHIND");
+  assert.match(warning.detail, /40% verified, 75% planned by today/);
+  assert.equal(warning.evidence[0].detail, "35 points behind plan");
+
+  // Same predecessor, non-critical task: no such warning (SRS ties it to critical tasks).
+  const normal = evaluateTaskReadiness(input({ isCritical: false }, { predecessors: [behind] }));
+  assert.equal(normal.warnings.some((w) => w.key === "PREDECESSOR_BEHIND"), false);
+
+  // On plan or ahead: no warning; completed or unscheduled predecessors are skipped.
+  const onPlan = evaluateTaskReadiness(input({ isCritical: true }, { predecessors: [pred({ status: "IN_PROGRESS", progressPercent: 80, plannedPercent: 75 })] }));
+  assert.equal(onPlan.warnings.some((w) => w.key === "PREDECESSOR_BEHIND"), false);
+  const unscheduled = evaluateTaskReadiness(input({ isCritical: true }, { predecessors: [pred({ status: "IN_PROGRESS", progressPercent: 0, plannedPercent: null })] }));
+  assert.equal(unscheduled.warnings.some((w) => w.key === "PREDECESSOR_BEHIND"), false);
+});
+
+test("a completed predecessor with no actual dates still passes and gives no forecast warning", () => {
+  const legacy = pred({ status: "COMPLETED", progressPercent: 100, forecastFinish: 50, plannedPercent: 100 });
+  const result = evaluateTaskReadiness(input({ isCritical: true, plannedStart: 10 }, { predecessors: [legacy] }));
+  assert.equal(check(result, "PREDECESSORS").state, "OK");
+  assert.equal(result.warnings.length, 0);
+});
+
+test("planned percent by day is linear over the planned days, counting today", () => {
+  assert.equal(plannedPercentByDay(0, 4, 0), 25);
+  assert.equal(plannedPercentByDay(0, 4, 1), 50);
+  assert.equal(plannedPercentByDay(0, 4, 3), 100);
+  assert.equal(plannedPercentByDay(0, 4, 10), 100);
+  assert.equal(plannedPercentByDay(5, 9, 2), 0);
+  assert.equal(plannedPercentByDay(0, 3, 0), 33.3);
+  assert.equal(plannedPercentByDay(null, 4, 0), null);
 });

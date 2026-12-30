@@ -9,6 +9,7 @@ import { requireProjectAccess } from "@/lib/project-access";
 import {
   evaluateTaskReadiness,
   isInLookAhead,
+  plannedPercentByDay,
   type ReadinessInput,
 } from "@/lib/readiness-engine";
 
@@ -47,6 +48,9 @@ export async function computeProjectReadiness(
         progressPercent: true,
         requiresHoldPoint: true,
         earlyStart: true,
+        earlyFinish: true,
+        baselineStart: true,
+        baselineEnd: true,
         plannedStart: true,
         isCritical: true,
         totalFloat: true,
@@ -80,6 +84,17 @@ export async function computeProjectReadiness(
   const forecastById = new Map(forecast.tasks.map((task) => [task.id, task]));
   const wanted = onlyTaskIds ? new Set(onlyTaskIds) : null;
 
+  // Planned progress by today: the approved baseline when it exists
+  // (like the S-curve), otherwise the current CPM plan.
+  const plannedPercentFor = (task: (typeof tasks)[number]) =>
+    task.baselineStart && task.baselineEnd
+      ? plannedPercentByDay(
+          daysBetween(project.startDate, task.baselineStart),
+          daysBetween(project.startDate, task.baselineEnd) + 1,
+          todayOffset
+        )
+      : plannedPercentByDay(task.earlyStart, task.earlyFinish, todayOffset);
+
   const rows: TaskReadinessRow[] = [];
 
   for (const task of tasks) {
@@ -93,6 +108,7 @@ export async function computeProjectReadiness(
         name: task.name,
         status: task.status,
         plannedStart: task.earlyStart,
+        isCritical: task.isCritical,
         supervisorName: task.supervisor ? `${task.supervisor.firstName} ${task.supervisor.lastName}` : null,
         activeWorkerCount: task._count.assignments,
         drawingReference: task.drawingReference,
@@ -110,6 +126,7 @@ export async function computeProjectReadiness(
           requiresHoldPoint: predecessor.requiresHoldPoint,
           lastInspectionResult: predecessor.inspections[0]?.result ?? null,
           forecastFinish: forecastById.get(predecessor.id)?.forecastFinish ?? null,
+          plannedPercent: plannedPercentFor(predecessor),
         })),
       openIssues: issues.filter((issue) => issue.taskId === task.id),
       todayOffset,

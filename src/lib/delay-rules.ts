@@ -111,7 +111,7 @@ export function suggestDelayCauses(
           label: evidence.label,
           detail: evidence.detail,
         });
-      } else if (warning.key === "PREDECESSOR_FORECAST" && evidence.kind === "TASK") {
+      } else if ((warning.key === "PREDECESSOR_FORECAST" || warning.key === "PREDECESSOR_BEHIND") && evidence.kind === "TASK") {
         add({ causeType: "INCOMPLETE_PREDECESSOR", recordType: "TASK", recordId: evidence.id, label: evidence.label, detail: evidence.detail });
       }
     }
