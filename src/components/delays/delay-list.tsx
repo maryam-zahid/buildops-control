@@ -14,7 +14,7 @@ import type { DelayListItem } from "@/types/delay.types";
 
 export default function DelayList({ projectId, delays }: { projectId: string; delays: DelayListItem[] }) {
   if (delays.length === 0) {
-    return <EmptyState title="No delays reported" description="Workers and site supervisors report delays from the Issue and Delay Reports page." />;
+    return <EmptyState title="No delays reported" description="Workers and site supervisors report delays from the Issue and Delay Reports page; the Project Manager can report one here." />;
   }
 
   return (

@@ -13,6 +13,7 @@ import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/permissions";
+import { requireUser } from "@/lib/auth";
 import { hasEffectivePermission } from "@/lib/permission-resolver";
 import { requireProjectAccess } from "@/lib/project-access";
 import { DomainError } from "@/lib/action-errors";
@@ -136,19 +137,22 @@ async function ownerLabel(client: Client, recordType: DelayRecordTypeValue, reco
   return inspection ? `Inspector: ${name(inspection.inspector)}` : null;
 }
 
-/* Tasks the user may report on, with suggestions and open issues. */
+/* Tasks the user may report on, with suggestions and open issues.
+   SRS 6.9 permissions: "Worker apne task par report; Supervisor apne
+   project mein report aur link; PM sab". So a worker reports on tasks
+   assigned to them, and a site supervisor or project manager on any
+   unfinished task of a project they are a member of. */
 
-async function reportableTasks(user: { id: string; role: Role }) {
+async function reportableTasks(user: { id: string; role: Role }, projectId?: string) {
   return prisma.task.findMany({
     where: {
       status: { not: TaskStatus.COMPLETED },
+      ...(projectId ? { projectId } : {}),
       project: {
         status: { in: [ProjectStatus.ACTIVE, ProjectStatus.ON_HOLD] },
         members: { some: { userId: user.id } },
       },
-      ...(user.role === Role.WORKER
-        ? { assignments: { some: { workerId: user.id, unassignedAt: null } } }
-        : { supervisorId: user.id }),
+      ...(user.role === Role.WORKER ? { assignments: { some: { workerId: user.id, unassignedAt: null } } } : {}),
     },
     select: {
       id: true,
@@ -175,20 +179,29 @@ async function suggestionsFor(projectId: string, taskIds: string[]) {
   return new Map(rows.map((row) => [row.taskId, suggestDelayCauses(row.taskId, row.readiness, issueTypes)]));
 }
 
-function assertReporterRole(role: Role) {
-  if (role !== Role.WORKER && role !== Role.SITE_SUPERVISOR) {
-    throw new DomainError("Delays are reported by workers and site supervisors.");
+const reporterRoles: Role[] = [Role.WORKER, Role.SITE_SUPERVISOR, Role.PROJECT_MANAGER];
+
+/* Workers and supervisors report through their site-issue permission;
+   the Project Manager through delay management. */
+async function requireDelayReporter() {
+  const user = await requireUser();
+
+  if (!reporterRoles.includes(user.role)) {
+    throw new DomainError("Delays are reported by workers, site supervisors and project managers.");
   }
+
+  return requirePermission(user.role === Role.PROJECT_MANAGER ? Permission.DELAY_MANAGE : Permission.SITE_ISSUE_REPORT);
 }
 
-export async function getDelayReportOptions(): Promise<DelayReportOptions> {
-  const user = await requirePermission(Permission.SITE_ISSUE_REPORT);
+export async function getDelayReportOptions(projectId?: string): Promise<DelayReportOptions> {
+  const current = await requireUser();
 
-  if (user.role !== Role.WORKER && user.role !== Role.SITE_SUPERVISOR) {
+  if (!reporterRoles.includes(current.role)) {
     return { tasks: [] };
   }
 
-  const tasks = await reportableTasks(user);
+  const user = await requireDelayReporter();
+  const tasks = await reportableTasks(user, projectId);
   const byProject = new Map<string, string[]>();
   for (const task of tasks) {
     byProject.set(task.projectId, [...(byProject.get(task.projectId) ?? []), task.id]);
@@ -213,8 +226,7 @@ export async function getDelayReportOptions(): Promise<DelayReportOptions> {
 }
 
 export async function reportDelay(input: unknown) {
-  const user = await requirePermission(Permission.SITE_ISSUE_REPORT);
-  assertReporterRole(user.role);
+  const user = await requireDelayReporter();
 
   const data = reportDelaySchema.parse(input);
 
@@ -222,7 +234,12 @@ export async function reportDelay(input: unknown) {
   const task = (await reportableTasks(user)).find((item) => item.id === data.taskId);
 
   if (!task) {
-    throw new DomainError("Select one of your own unfinished tasks.", "taskId");
+    throw new DomainError(
+      user.role === Role.WORKER
+        ? "Select one of your own unfinished tasks."
+        : "Select an unfinished task of a project you are a member of.",
+      "taskId"
+    );
   }
 
   const offered = (await suggestionsFor(task.projectId, [task.id])).get(task.id) ?? [];
@@ -532,6 +549,9 @@ export async function getDelayDetail(projectId: string, delayId: string): Promis
   }
 
   const canManage = await canManageDelays(user);
+  const canLink =
+    canManage ||
+    (user.role === Role.SITE_SUPERVISOR && (await hasEffectivePermission(user.role, Permission.SITE_ISSUE_REPORT)));
 
   const links: DelayLinkView[] = [];
   for (const link of delay.links) {
@@ -570,7 +590,8 @@ export async function getDelayDetail(projectId: string, delayId: string): Promis
     resolutionNote: delay.resolutionNote,
     links,
     canManage,
-    linkableRecords: canManage ? await linkableRecords(projectId, delay.taskId) : [],
+    canLink,
+    linkableRecords: canLink ? await linkableRecords(projectId, delay.taskId) : [],
   };
 }
 
@@ -637,8 +658,28 @@ export async function reviewDelayLink(projectId: string, input: unknown) {
   );
 }
 
+/* SRS 6.9: "reporter ya Supervisor suggested records select karta hai;
+   PM baad mein mazeed link kar sakta hai" and "Supervisor apne project
+   mein report aur link". A link added by the Project Manager is
+   confirmed at once; one added by a site supervisor waits as a
+   suggestion for the Project Manager's review. */
+
+async function requireDelayLinker(projectId: string) {
+  const user = await requireProjectAccess(projectId, Permission.DELAY_VIEW);
+
+  if (user.role === Role.PROJECT_MANAGER) {
+    return { user: await requireDelayManager(projectId), confirms: true };
+  }
+
+  if (user.role === Role.SITE_SUPERVISOR && (await hasEffectivePermission(user.role, Permission.SITE_ISSUE_REPORT))) {
+    return { user, confirms: false };
+  }
+
+  throw new DomainError("Only the site supervisor or the Project Manager can link records to a delay.");
+}
+
 export async function addDelayLink(projectId: string, input: unknown) {
-  const user = await requireDelayManager(projectId);
+  const { user, confirms } = await requireDelayLinker(projectId);
   const data = addDelayLinkSchema.parse(input);
   const [recordType, recordId] = data.recordKey.split(/:(.+)/) as [DelayRecordTypeValue, string];
 
@@ -675,15 +716,15 @@ export async function addDelayLink(projectId: string, input: unknown) {
           label: label.label,
           detail: label.detail,
           ownerLabel: await ownerLabel(tx, recordType, recordId),
-          // Added by the reviewer, so it is confirmed straight away.
-          status: DelayLinkStatus.CONFIRMED,
+          // Added by the reviewer, so it is confirmed straight away; a
+          // supervisor's link waits for the Project Manager.
+          status: confirms ? DelayLinkStatus.CONFIRMED : DelayLinkStatus.SUGGESTED,
           suggested: false,
           evidenceSnapshot: (await evidenceSnapshot(tx, recordType, recordId)) ?? {},
           addedById: user.id,
-          reviewedById: user.id,
-          reviewedAt: new Date(),
+          ...(confirms ? { reviewedById: user.id, reviewedAt: new Date() } : {}),
         },
-        select: { id: true },
+        select: { id: true, status: true },
       });
 
       await createAuditLog(
@@ -692,8 +733,8 @@ export async function addDelayLink(projectId: string, input: unknown) {
           action: "DELAY_LINK_ADDED",
           entityType: "DelayReport",
           entityId: delay.id,
-          description: `Linked ${label.label} to ${delay.code}.`,
-          metadata: { projectId, linkId: link.id, recordType, recordId, causeType: data.causeType },
+          description: `Linked ${label.label} to ${delay.code}${confirms ? "" : " for the Project Manager's review"}.`,
+          metadata: { projectId, linkId: link.id, recordType, recordId, causeType: data.causeType, status: link.status },
         },
         tx
       );

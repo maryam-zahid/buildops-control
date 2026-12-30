@@ -17,8 +17,10 @@ export const reportDelaySchema = z.object({
   estimatedDays: z.coerce
     .number({ message: "Enter the expected delay in days." })
     .int("Enter whole days.")
-    .min(1, "Enter the delay in whole days (1–90).")
-    .max(90, "Enter the delay in whole days (1–90)."),
+    // SRS 6.9 validation: "estimated days ≥ 0". The 90-day upper limit is
+    // an assumption to catch typing mistakes.
+    .min(0, "Enter the delay in whole days (0–90).")
+    .max(90, "Enter the delay in whole days (0–90)."),
 
   siteIssueId: optionalIdSchema,
 

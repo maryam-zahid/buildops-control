@@ -76,9 +76,12 @@ export async function addDelayLinkAction(
   formData: FormData
 ): Promise<ActionState> {
   try {
-    await addDelayLink(projectId, { delayId, ...formFields(formData, ["recordKey", "causeType"]) });
+    const link = await addDelayLink(projectId, { delayId, ...formFields(formData, ["recordKey", "causeType"]) });
     revalidateDelay(projectId, delayId);
-    return { success: true, message: "Record linked and confirmed." };
+    return {
+      success: true,
+      message: link.status === "CONFIRMED" ? "Record linked and confirmed." : "Record linked as a suggestion for the Project Manager.",
+    };
   } catch (error) {
     return toActionState(error, "Unable to link the record.");
   }

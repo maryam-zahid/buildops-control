@@ -19,7 +19,7 @@ import type { ActionState } from "@/types/action.types";
 import type { DelayReportTaskOption, MyDelayReportItem } from "@/types/delay.types";
 
 /* ========================================
-   REPORT DELAY (Module 9, LIVE) — worker and site supervisor
+   REPORT DELAY (Module 9, LIVE) — worker, site supervisor and project manager
    Choosing a task shows causes suggested from its live readiness
    (incomplete predecessor, failed inspection, missing team, open site
    issue). Ticked causes are saved as links for the PM to review.
@@ -106,7 +106,7 @@ export function DelayReportForm({ tasks }: { tasks: DelayReportTaskOption[] }) {
           </FormField>
 
           <FormField name="delay-days" label="Expected delay (days)" required errors={errors.estimatedDays}>
-            <input id="delay-days" name="estimatedDays" type="number" min={1} max={90} inputMode="numeric" required className="app-input" />
+            <input id="delay-days" name="estimatedDays" type="number" min={0} max={90} inputMode="numeric" required className="app-input" />
           </FormField>
 
           {task && task.openIssues.length > 0 && (

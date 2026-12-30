@@ -78,6 +78,8 @@ export type DelayDetail = DelayListItem & {
   resolutionNote: string | null;
   links: DelayLinkView[];
   canManage: boolean;
+  /* Site supervisor (as a suggestion) or Project Manager (confirmed). */
+  canLink: boolean;
   linkableRecords: LinkableRecord[];
 };
 

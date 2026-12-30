@@ -171,17 +171,17 @@ test("TC-120 worker reports a delay; readiness causes are offered and saved as s
 test("TC-121 forged or stale cause keys and foreign issues are refused", async () => {
   as(worker);
   await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "2", siteIssueId: "", suggestionKeys: ["TASK:forged"] }), /no longer valid/);
-  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "0", siteIssueId: "", suggestionKeys: [] }));
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "-1", siteIssueId: "", suggestionKeys: [] }), /0–90/);
   const other = await prisma.siteIssue.create({ data: { projectId: pid, code: "ISS-9999", taskId: ids.tank, type: "OTHER", description: "Other task issue", reportedById: sup.id } });
   await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "2", siteIssueId: other.id, suggestionKeys: [] }), /open issue on the same task/);
 });
 
-test("TC-122 only assigned workers and the task supervisor can report; others cannot", async () => {
+test("TC-122 a worker reports only on assigned tasks; supervisor and PM may report on project tasks", async () => {
   as(worker2);
   assert.deepEqual((await svc.getDelayReportOptions()).tasks, []);
   await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Not my task at all", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }), /your own unfinished tasks/);
   as(pm);
-  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "PM tries to report", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }));
+  assert.ok((await svc.getDelayReportOptions(pid)).tasks.some((t) => t.id === ids.walls)); // SRS 6.9: "PM sab"
   as(sup);
   const tank = await svc.reportDelay({ taskId: ids.tank, causeType: "INSUFFICIENT_WORKFORCE", description: "No plumber available this week", estimatedDays: "2", siteIssueId: "", suggestionKeys: [] });
   assert.equal(tank.code, "DL-0002");
@@ -205,7 +205,8 @@ test("TC-124 only the project manager can review; supervisor and worker cannot",
   as(sup);
   const detail = await svc.getDelayDetail(pid, delayIds.walls);
   assert.equal(detail?.canManage, false);
-  assert.deepEqual(detail?.linkableRecords, []);
+  assert.equal(detail?.canLink, true); // SRS 6.9: supervisor reports and links in the project
+  assert.ok((detail?.linkableRecords.length ?? 0) > 0);
   as(worker);
   await assert.rejects(svc.getDelayDetail(pid, delayIds.walls));
 });
@@ -407,6 +408,38 @@ test("TC-138 critical task whose predecessor is behind its planned progress is a
   const behind = gateRow?.readiness.warnings.find((w) => w.key === "PREDECESSOR_BEHIND");
   assert.match(behind?.detail ?? "", /Boundary wall is behind its planned progress \(0% verified, 10% planned by today\)/);
   assert.equal(behind?.evidence[0].id, long.id);
+});
+
+test("TC-139 SRS 6.9 permissions: PM reports, supervisor reports on any project task and suggests links", async () => {
+  const phase = await prisma.projectPhase.findFirstOrThrow({ where: { projectId: pid } });
+  // A task with no supervisor and no workers: not supervised by sup.
+  const fence = await prisma.task.create({ data: { projectId: pid, phaseId: phase.id, name: "Fence posts", durationDays: 2, plannedEffort: 2 } });
+
+  as(sup);
+  const supDelay = await svc.reportDelay({ taskId: fence.id, causeType: "WEATHER", description: "Rain stopped fence digging", estimatedDays: "0", siteIssueId: "", suggestionKeys: [] });
+  assert.ok(supDelay.code.startsWith("DL-"));
+  assert.equal((await prisma.delayReport.findUniqueOrThrow({ where: { id: supDelay.id } })).estimatedDays, 0); // SRS: estimated days ≥ 0
+
+  as(pm);
+  const pmDelay = await svc.reportDelay({ taskId: ids.tank, causeType: "LATE_APPROVAL", description: "Tank drawing approval is pending", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] });
+  assert.equal((await prisma.delayReport.findUniqueOrThrow({ where: { id: pmDelay.id } })).reportedById, pm.id);
+
+  // Supervisor suggests a record; it waits for the PM.
+  as(sup);
+  await svc.addDelayLink(pid, { delayId: pmDelay.id, recordKey: `ASSIGNMENT:${ids.tank}`, causeType: "INSUFFICIENT_WORKFORCE" });
+  const suggested = await prisma.delayCauseLink.findFirstOrThrow({ where: { delayId: pmDelay.id, recordType: "ASSIGNMENT" } });
+  assert.equal(suggested.status, "SUGGESTED");
+  assert.equal(suggested.suggested, false);
+  assert.equal(suggested.addedById, sup.id);
+  assert.equal(suggested.reviewedById, null);
+  await assert.rejects(svc.reviewDelayLink(pid, { linkId: suggested.id, decision: "CONFIRM", note: "" }));
+
+  as(worker);
+  await assert.rejects(svc.addDelayLink(pid, { delayId: pmDelay.id, recordKey: `TASK:${ids.steel}`, causeType: "OTHER" }));
+
+  as(pm);
+  await svc.reviewDelayLink(pid, { linkId: suggested.id, decision: "CONFIRM", note: "" });
+  assert.equal((await prisma.delayCauseLink.findUniqueOrThrow({ where: { id: suggested.id } })).status, "CONFIRMED");
 });
 
 test.after(async () => { await prisma.$disconnect(); });

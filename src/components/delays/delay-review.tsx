@@ -247,6 +247,7 @@ export default function DelayReview({
 }) {
   const open = delay.status === "REPORTED" || delay.status === "CONFIRMED";
   const canEdit = delay.canManage && open;
+  const canLink = delay.canLink && open;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -323,9 +324,14 @@ export default function DelayReview({
             ))}
           </ul>
         )}
-        {canEdit && (
+        {canLink && (
           <details className="rounded-lg border border-border p-4">
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">Link another project record</summary>
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">
+              {delay.canManage ? "Link another project record" : "Suggest another project record"}
+            </summary>
+            {!delay.canManage && (
+              <p className="mt-2 text-sm text-muted">Your link is saved as a suggestion. The Project Manager confirms or removes it.</p>
+            )}
             <div className="mt-3">
               <AddLinkForm projectId={projectId} delay={delay} />
             </div>
