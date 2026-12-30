@@ -143,7 +143,15 @@ export async function getProjectReadiness(projectId: string): Promise<ProjectRea
   return {
     today,
     rows,
-    counts: { blocked: count("BLOCKED"), atRisk: count("AT_RISK"), ready: count("READY"), inWindow: window.length },
+    counts: {
+      blocked: count("BLOCKED"),
+      atRisk: count("AT_RISK"),
+      // READY results split into fully ready and "live checks passed".
+      fullyReady: window.filter((row) => row.readiness.fullyReady).length,
+      liveChecksPassed: window.filter((row) => row.readiness.status === "READY" && !row.readiness.fullyReady).length,
+      inWindow: window.length,
+      notEvaluatedChecks: window.reduce((sum, row) => sum + row.readiness.notEvaluatedCount, 0),
+    },
   };
 }
 
@@ -194,11 +202,22 @@ export async function getMyTaskReadiness(): Promise<Record<string, TaskReadiness
 
 /* Task list badges for everyone who can see the project's tasks. */
 
-export type ReadinessBadgeMap = Record<string, { status: "READY" | "AT_RISK" | "BLOCKED"; summary: string }>;
+export type ReadinessBadgeMap = Record<
+  string,
+  { status: "READY" | "AT_RISK" | "BLOCKED"; summary: string; label: string; notEvaluatedCount: number }
+>;
 
 function toBadges(rows: readonly TaskReadinessRow[]): ReadinessBadgeMap {
   return Object.fromEntries(
-    rows.map((row) => [row.taskId, { status: row.readiness.status, summary: row.readiness.summary }])
+    rows.map((row) => [
+      row.taskId,
+      {
+        status: row.readiness.status,
+        summary: row.readiness.summary,
+        label: row.readiness.label,
+        notEvaluatedCount: row.readiness.notEvaluatedCount,
+      },
+    ])
   );
 }
 

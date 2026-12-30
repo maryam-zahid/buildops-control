@@ -17,13 +17,22 @@
    BLOCKED  = at least one check is blocked.
    AT_RISK  = nothing blocked, but a check or warning carries a risk.
    READY    = every evaluated check passes and there is no warning.
-   "Not evaluated" checks never change the status; they are shown so
-   nobody mistakes a partial result for a full one.
+
+   Two kinds of "no result" are kept apart:
+   - NOT_APPLICABLE: the task data says the check does not apply
+     (no predecessor tasks; no drawing reference on the task, as in the
+     SRS error table). It is not missing and is not counted.
+   - NOT_EVALUATED: the check applies or may apply, but its module is not
+     live yet (materials, blocking RFIs, a referenced drawing). Applicability
+     is unknown, so it is never assumed unnecessary; it is counted.
+   Neither changes the status (the calculation rules stay the same), but
+   every label shows the count, and an unqualified "Ready" is shown only
+   when nothing is unevaluated and there is no warning (fullyReady).
 ======================================== */
 
 export type ReadinessStatus = "READY" | "AT_RISK" | "BLOCKED";
 
-export type CheckState = "OK" | "RISK" | "BLOCKED" | "NOT_EVALUATED";
+export type CheckState = "OK" | "RISK" | "BLOCKED" | "NOT_APPLICABLE" | "NOT_EVALUATED";
 
 export type CheckKey =
   | "PREDECESSORS"
@@ -116,6 +125,12 @@ export type ReadinessResult = {
   warnings: WarningResult[];
   /* One line for badges and lists: the first blocker or risk. */
   summary: string;
+  /* Applicable checks whose module is not live yet. */
+  notEvaluatedCount: number;
+  /* READY with every applicable check evaluated and no warning. */
+  fullyReady: boolean;
+  /* What every screen shows, e.g. "Live checks passed · 2 not evaluated". */
+  label: string;
 };
 
 const issueTypeLabels: Record<ReadinessIssue["type"], string> = {
@@ -147,7 +162,7 @@ export function checkPredecessors(input: ReadinessInput): CheckResult {
   const unfinished = input.predecessors.filter((item) => item.status !== "COMPLETED");
 
   if (input.predecessors.length === 0) {
-    return { key: "PREDECESSORS", label: "Predecessors complete", state: "OK", detail: "No predecessor tasks.", evidence: [] };
+    return { key: "PREDECESSORS", label: "Predecessors complete", state: "NOT_APPLICABLE", detail: "No predecessor tasks (not applicable).", evidence: [] };
   }
 
   if (unfinished.length === 0) {
@@ -239,14 +254,20 @@ export function notEvaluatedChecks(input: ReadinessInput): CheckResult[] {
         detail: `Needs drawing ${input.task.drawingReference}. Drawing approval (Module 7) is not live yet, so it is not checked.`,
         evidence: [],
       }
-    : { key: "DRAWING", label: "Drawing approved", state: "OK", detail: "No drawing reference on this task (not applicable).", evidence: [] };
+    : {
+        key: "DRAWING",
+        label: "Drawing approved",
+        state: "NOT_APPLICABLE",
+        detail: "No drawing reference on this task, so no drawing approval is required (not applicable).",
+        evidence: [],
+      };
 
   return [
     {
       key: "MATERIALS",
       label: "Materials available",
       state: "NOT_EVALUATED",
-      detail: "Stock and purchase orders (Module 4) are not live yet, so materials are not checked.",
+      detail: "Stock and purchase orders (Module 4) are not live yet, so materials are not checked. Whether this task needs materials is not known yet, so the check is not skipped.",
       evidence: [],
     },
     drawing,
@@ -254,7 +275,7 @@ export function notEvaluatedChecks(input: ReadinessInput): CheckResult[] {
       key: "RFI",
       label: "No blocking RFI",
       state: "NOT_EVALUATED",
-      detail: "RFIs (Module 6) are not live yet, so blocking RFIs are not checked.",
+      detail: "RFIs (Module 6) are not live yet, so blocking RFIs are not checked. Open RFIs cannot be ruled out.",
       evidence: [],
     },
   ];
@@ -322,6 +343,26 @@ export function combineStatus(checks: readonly CheckResult[], warnings: readonly
 
 const checkOrder: CheckKey[] = ["PREDECESSORS", "MATERIALS", "ASSIGNMENT", "DRAWING", "INSPECTION", "RFI"];
 
+/* Display label: the status, qualified by the number of unevaluated checks. */
+
+export function readinessLabel(status: ReadinessStatus, notEvaluatedCount: number): string {
+  const suffix = notEvaluatedCount > 0 ? ` · ${notEvaluatedCount} not evaluated` : "";
+
+  if (status === "BLOCKED") {
+    return `Blocked${suffix}`;
+  }
+
+  if (status === "AT_RISK") {
+    return `At risk${suffix}`;
+  }
+
+  return notEvaluatedCount > 0 ? `Live checks passed${suffix}` : "Ready";
+}
+
+export function countNotEvaluated(checks: readonly CheckResult[]): number {
+  return checks.filter((check) => check.state === "NOT_EVALUATED").length;
+}
+
 export function evaluateTaskReadiness(input: ReadinessInput): ReadinessResult {
   const checks = [
     checkPredecessors(input),
@@ -336,14 +377,31 @@ export function evaluateTaskReadiness(input: ReadinessInput): ReadinessResult {
   const firstBlocked = checks.find((check) => check.state === "BLOCKED");
   const firstRisk = checks.find((check) => check.state === "RISK");
 
+  const notEvaluated = checks.filter((check) => check.state === "NOT_EVALUATED");
+  const notEvaluatedCount = notEvaluated.length;
+  const pending =
+    notEvaluatedCount > 0
+      ? ` Not evaluated yet: ${notEvaluated.map((check) => check.label.toLowerCase()).join(", ")}.`
+      : "";
+
   const summary =
     status === "BLOCKED"
-      ? (firstBlocked as CheckResult).detail
+      ? `${(firstBlocked as CheckResult).detail}${pending}`
       : status === "AT_RISK"
-        ? (firstRisk?.detail ?? warnings[0]?.detail ?? "At risk")
-        : "All evaluated checks pass.";
+        ? `${firstRisk?.detail ?? warnings[0]?.detail ?? "At risk"}${pending}`
+        : notEvaluatedCount > 0
+          ? `All live checks pass, but this is not full readiness.${pending}`
+          : "All applicable checks pass.";
 
-  return { status, checks, warnings, summary };
+  return {
+    status,
+    checks,
+    warnings,
+    summary,
+    notEvaluatedCount,
+    fullyReady: status === "READY" && notEvaluatedCount === 0,
+    label: readinessLabel(status, notEvaluatedCount),
+  };
 }
 
 /* Look-ahead: tasks that should be checked now (SRS: not started and

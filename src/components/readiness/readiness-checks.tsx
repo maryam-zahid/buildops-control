@@ -14,6 +14,7 @@ const stateLabels: Record<CheckState, string> = {
   OK: "Pass",
   RISK: "At risk",
   BLOCKED: "Blocked",
+  NOT_APPLICABLE: "Not applicable",
   NOT_EVALUATED: "Not evaluated",
 };
 
@@ -21,14 +22,16 @@ const stateColors: Record<CheckState, string> = {
   OK: "text-success",
   RISK: "text-warning",
   BLOCKED: "text-danger",
-  NOT_EVALUATED: "text-muted",
+  NOT_APPLICABLE: "text-muted",
+  NOT_EVALUATED: "text-info",
 };
 
 const stateDots: Record<CheckState, string> = {
   OK: "bg-success",
   RISK: "bg-warning",
   BLOCKED: "bg-danger",
-  NOT_EVALUATED: "bg-border",
+  NOT_APPLICABLE: "bg-border",
+  NOT_EVALUATED: "border-2 border-info bg-transparent",
 };
 
 export function evidenceHref(projectId: string, taskId: string, evidence: Evidence): string {
@@ -85,6 +88,13 @@ export default function ReadinessChecks({
 }) {
   return (
     <div className="space-y-4">
+      {result.notEvaluatedCount > 0 && (
+        <p className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+          <span className="font-semibold">{result.notEvaluatedCount} applicable check{result.notEvaluatedCount === 1 ? " is" : "s are"} not evaluated</span>{" "}
+          because their modules are not live yet. This result covers the live checks only; full readiness (SRS 6.8)
+          is pending live integration.
+        </p>
+      )}
       <ul className="divide-y divide-border rounded-lg border border-border">
         {result.checks.map((check) => (
           <li key={check.key} className="flex flex-col gap-1 p-3 tablet:flex-row tablet:items-start tablet:gap-4">

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {
   evaluateTaskReadiness,
   combineStatus,
+  countNotEvaluated,
+  readinessLabel,
   isInLookAhead,
   READINESS_LOOK_AHEAD_DAYS,
 } from "../src/lib/readiness-engine.ts";
@@ -26,22 +28,55 @@ const input = (task = {}, rest = {}) => ({
 
 const check = (result, key) => result.checks.find((item) => item.key === key);
 
-test("all evaluated checks pass -> READY; demo-module checks are shown as not evaluated", () => {
+test("live checks pass -> status READY but labelled as partial: materials and RFI not evaluated", () => {
   const result = evaluateTaskReadiness(input());
   assert.equal(result.status, "READY");
   assert.equal(result.checks.length, 6);
   assert.deepEqual(result.checks.map((item) => item.key), ["PREDECESSORS", "MATERIALS", "ASSIGNMENT", "DRAWING", "INSPECTION", "RFI"]);
   assert.equal(check(result, "MATERIALS").state, "NOT_EVALUATED");
   assert.equal(check(result, "RFI").state, "NOT_EVALUATED");
-  // No drawing reference: not applicable, passes.
-  assert.equal(check(result, "DRAWING").state, "OK");
+  // No drawing reference: not applicable, not counted as missing.
+  assert.equal(check(result, "DRAWING").state, "NOT_APPLICABLE");
+  assert.equal(result.notEvaluatedCount, 2);
+  assert.equal(result.fullyReady, false);
+  assert.equal(result.label, "Live checks passed · 2 not evaluated");
+  assert.match(result.summary, /not full readiness/);
+  assert.match(result.summary, /materials available, no blocking rfi/);
 });
 
-test("drawing reference without the live drawing module is not evaluated and does not change status", () => {
+test("a referenced drawing is not evaluated (applicability known, module not live) and is counted", () => {
   const result = evaluateTaskReadiness(input({ drawingReference: "S-03" }));
   assert.equal(check(result, "DRAWING").state, "NOT_EVALUATED");
   assert.match(check(result, "DRAWING").detail, /S-03/);
   assert.equal(result.status, "READY");
+  assert.equal(result.notEvaluatedCount, 3);
+  assert.equal(result.label, "Live checks passed · 3 not evaluated");
+});
+
+test("no predecessors is not applicable and not counted", () => {
+  const result = evaluateTaskReadiness(input({}, { predecessors: [] }));
+  assert.equal(check(result, "PREDECESSORS").state, "NOT_APPLICABLE");
+  assert.equal(result.notEvaluatedCount, 2);
+});
+
+test("blocked and at-risk keep their status and also show the unevaluated count", () => {
+  const blocked = evaluateTaskReadiness(input({}, { predecessors: [pred({ status: "IN_PROGRESS", progressPercent: 60 })] }));
+  assert.equal(blocked.label, "Blocked · 2 not evaluated");
+  assert.match(blocked.summary, /^1 predecessor not completed/);
+  assert.equal(blocked.fullyReady, false);
+
+  const risk = evaluateTaskReadiness(input({ activeWorkerCount: 0, drawingReference: "A-01" }));
+  assert.equal(risk.label, "At risk · 3 not evaluated");
+});
+
+test("labels: unqualified Ready only with nothing unevaluated", () => {
+  assert.equal(readinessLabel("READY", 0), "Ready");
+  assert.equal(readinessLabel("READY", 1), "Live checks passed · 1 not evaluated");
+  assert.equal(readinessLabel("AT_RISK", 0), "At risk");
+  assert.equal(readinessLabel("BLOCKED", 0), "Blocked");
+  const c = (state) => ({ key: "PREDECESSORS", label: "", state, detail: "", evidence: [] });
+  assert.equal(countNotEvaluated([c("OK"), c("NOT_APPLICABLE"), c("NOT_EVALUATED"), c("NOT_EVALUATED")]), 2);
+  assert.equal(countNotEvaluated([c("OK"), c("NOT_APPLICABLE")]), 0);
 });
 
 test("unfinished predecessor blocks and names the responsible task", () => {
@@ -51,7 +86,8 @@ test("unfinished predecessor blocks and names the responsible task", () => {
   assert.equal(c.state, "BLOCKED");
   assert.equal(c.evidence[0].id, "p1");
   assert.match(c.detail, /Footing steel \(60% verified\)/);
-  assert.equal(result.summary, c.detail);
+  assert.ok(result.summary.startsWith(c.detail));
+  assert.match(result.summary, /Not evaluated yet/);
 });
 
 test("predecessor at 100% awaiting or failing its hold-point inspection still blocks", () => {
@@ -97,9 +133,9 @@ test("warnings: open site issue, passed start, late predecessor forecast, missin
   assert.equal(noSchedule.warnings[0].key, "NO_SCHEDULE");
 });
 
-test("combineStatus: blocked beats risk beats ready", () => {
+test("combineStatus (calculation unchanged): blocked beats risk beats ready", () => {
   const c = (state) => ({ key: "PREDECESSORS", label: "", state, detail: "", evidence: [] });
-  assert.equal(combineStatus([c("OK"), c("NOT_EVALUATED")], []), "READY");
+  assert.equal(combineStatus([c("OK"), c("NOT_EVALUATED"), c("NOT_APPLICABLE")], []), "READY");
   assert.equal(combineStatus([c("OK"), c("RISK")], []), "AT_RISK");
   assert.equal(combineStatus([c("RISK"), c("BLOCKED")], []), "BLOCKED");
   assert.equal(combineStatus([c("OK")], [{ key: "SITE_ISSUE", detail: "", evidence: [] }]), "AT_RISK");

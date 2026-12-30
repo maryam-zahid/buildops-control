@@ -44,19 +44,35 @@ async function ReadinessContent({ params }: Props) {
       <StatGrid
         label="Readiness counts"
         statistics={[
-          { label: "Blocked", value: readiness.counts.blocked, description: "A required check fails", tone: "danger" },
+          { label: "Blocked", value: readiness.counts.blocked, description: "A live check fails", tone: "danger" },
           { label: "At Risk", value: readiness.counts.atRisk, description: "Can start, but with a warning", tone: "warning" },
-          { label: "Ready", value: readiness.counts.ready, description: "Every evaluated check passes", tone: "success" },
-          { label: "Checked", value: readiness.counts.inWindow, description: "Started or starting within 14 days" },
+          {
+            label: "Live Checks Passed",
+            value: readiness.counts.liveChecksPassed,
+            description: `Not full readiness: some checks not evaluated. Fully ready: ${readiness.counts.fullyReady}`,
+          },
+          {
+            label: "Checked",
+            value: readiness.counts.inWindow,
+            description: `Within 14 days · ${readiness.counts.notEvaluatedChecks} checks not evaluated`,
+          },
         ]}
       />
 
-      <p className="rounded-lg border border-border bg-surface p-4 text-sm">
-        Live checks: predecessors (including hold-point inspections), assignment, failed inspections, open site
-        issues and schedule dates. Materials, drawing approval and blocking RFIs are shown as{" "}
-        <span className="font-semibold">Not evaluated</span> until those modules are live, so they never change the
-        status.
-      </p>
+      <div className="space-y-2 rounded-lg border border-info/40 bg-info/10 p-4 text-sm">
+        <p>
+          <span className="font-semibold">Partial readiness (hybrid phase).</span> Live checks: predecessors
+          (including hold-point inspections), assignment, failed inspections, open site issues and schedule dates.
+          Materials, blocking RFIs and referenced drawings are <span className="font-semibold">Not evaluated</span>{" "}
+          until those modules are live; the count is shown on every task. A task is shown as plain
+          &quot;Ready&quot; only when every applicable check has passed and there is no warning.
+        </p>
+        <p>
+          <span className="font-semibold">Not applicable</span> (no predecessors, no drawing reference) is not missing
+          and is not counted. Full readiness verification as defined in SRS 6.8 is pending live integration of
+          Modules 4, 6 and 7.
+        </p>
+      </div>
 
       <LiveReadinessBoard projectId={projectId} rows={readiness.rows} />
 

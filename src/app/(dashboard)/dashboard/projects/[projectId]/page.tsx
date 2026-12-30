@@ -104,8 +104,8 @@ async function ProjectContent({ params }: ProjectPageProps) {
               ? {
                   label: "Readiness (14 days)",
                   value: `${readiness.counts.blocked} blocked`,
-                  description: `${readiness.counts.atRisk} at risk, ${readiness.counts.ready} ready · see Task Readiness`,
-                  tone: readiness.counts.blocked > 0 ? ("danger" as const) : ("success" as const),
+                  description: `${readiness.counts.atRisk} at risk, ${readiness.counts.liveChecksPassed} live checks passed, ${readiness.counts.fullyReady} fully ready · ${readiness.counts.notEvaluatedChecks} checks not evaluated`,
+                  tone: readiness.counts.blocked > 0 ? ("danger" as const) : ("warning" as const),
                 }
               : {
                   label: "Critical Tasks",

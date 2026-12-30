@@ -315,18 +315,26 @@ Set up (same as the integration test): one Active project with phase "Foundation
 **Water tank** (3 days, drawing reference P-01). One supervisor on all four; worker W on steel, pour and walls only;
 a second worker W2 on no task. Plan approved.
 
+**Readiness labels in the hybrid phase.** The status is calculated as before (BLOCKED, AT RISK, READY), but every
+screen shows how many applicable checks are **Not evaluated** because their module is not live (materials,
+blocking RFIs, and a drawing the task references). A READY result with unevaluated checks is shown as
+**"Live checks passed · N not evaluated"** (information colour, not green). Plain **"Ready"** appears only when
+every applicable check has passed and there is no warning. **Not applicable** (no predecessor tasks, no drawing
+reference on the task) is not missing and is not counted. Full readiness verification as defined in SRS 6.8 is
+**pending live integration** of Modules 4, 6 and 7.
+
 "Automated" names the integration scenario in `tests/integration/readiness-delay-flow.test.mts` that checks the
 same rule through the services and PostgreSQL. **Manual status** is the browser result; every row is still
 **Pending** because the browser tests have not been run yet.
 
 | TC | Scenario | Steps | Expected result | Automated | Manual status |
 |---|---|---|---|---|---|
-| TC-114 | Blocker names the responsible record | PM → Task Readiness | Foundation pour is **Blocked**: "Footing steel (0% verified)"; the evidence chip opens Footing steel. Footing steel is At risk with "planned start was … days ago" | TC-114 | Pending |
-| TC-115 | Missing workers and demo-module checks | Expand Water tank | Assignment **At risk** (no workers); Materials, Drawing (P-01) and RFI show **Not evaluated** and do not change the status | TC-115 | Pending |
+| TC-114 | Blocker names the responsible record | PM → Task Readiness | Foundation pour shows **"Blocked · 2 not evaluated"**: "Footing steel (0% verified)"; the evidence chip opens Footing steel. Footing steel is **"At risk · 2 not evaluated"** with "planned start was … days ago" | TC-114 | Pending |
+| TC-115 | Missing workers and demo-module checks | Expand Water tank | Badge **"At risk · 3 not evaluated"**; Assignment At risk (no workers); Materials, Drawing (P-01) and RFI show **Not evaluated** with the blue notice "3 applicable checks are not evaluated" | TC-115 | Pending |
 | TC-116 | Open site issue is a warning | W reports a Material shortage issue on Plinth walls; PM reloads the board | Plinth walls shows the issue code under Warnings; the chip opens the issue on Site Reports | TC-116 | Pending |
 | TC-117 | Readiness follows verification and inspection | Verify steel to 100% → FAIL inspection → PASS | Pour: blocked "waiting for hold-point inspection" → blocked "inspection failed" (steel shows Inspection Blocked) → predecessors Pass; steel leaves the board when completed | TC-117 | Pending |
 | TC-118 | Access to readiness | W opens `/projects/[id]/readiness`; W and W2 open My Tasks | W gets Access Denied for the board; W's My Tasks shows live badges for pour and walls; W2 sees none | TC-118 | Pending |
-| TC-119 | Badges in lists | PM opens Tasks; supervisor opens Supervised Tasks | Badge per unfinished task (no DEMO tag), first reason on hover; completed tasks show "Done" | TC-119 | Pending |
+| TC-119 | Badges in lists | PM opens Tasks; supervisor opens Supervised Tasks | Badge per unfinished task with the unevaluated count (no DEMO tag), first reason on hover; completed tasks show "Done" | TC-119 | Pending |
 | TC-120 | Worker reports a delay with suggested causes | W → Issue and Delay Reports → Report a Delay → task Plinth walls | Suggestions list Foundation pour (incomplete predecessor) and the open issue (material shortage), both ticked; save shows "DL-0001 reported with 2 linked records" | TC-120 | Pending |
 | TC-121 | Invalid input refused | Submit with 0 days, then with an issue from another task (edit the HTML) | Field errors; "Select an open issue on the same task"; forged cause keys → "no longer valid" | TC-121 | Pending |
 | TC-122 | Who can report | W2 opens the page; PM tries the action; supervisor reports on Water tank | W2 has no tasks in the list; PM is refused; supervisor saves DL-0002 | TC-122 | Pending |
@@ -339,11 +347,13 @@ same rule through the services and PostgreSQL. **Manual status** is the browser 
 | TC-129 | Impact after float | Supervisor reports a 3-day Weather delay on Water tank; W reports a 2-day delay on Foundation pour; PM opens each | Tank: float 4, absorbed 3, "No change" to the project. Pour (critical): +2 days, Plinth walls "starts 2 days later"; the chain shows it on the right | TC-129 | Pending |
 | TC-130 | Confirmation records the impact; client summary | PM links the pour team and confirms; client opens Progress | Impact panel shows "Recorded when confirmed: float 0, project +2 days, 1 successor moved"; client sees DL-0001 and the pour delay with cause and project days, without links or owners | TC-130 | Pending |
 | TC-131 | Impact follows plan changes | PM removes the pour → walls dependency; reopens the pour delay | Current impact drops (no following tasks); recorded figures stay as confirmed | TC-131 | Pending |
+| TC-135 | Partial readiness is never shown as plain Ready | After TC-131, move the project start date to today (Edit Project) and open the board, Task Details of Foundation pour, Tasks, My Tasks (W) and Supervised Tasks | Pour shows **"Live checks passed · 2 not evaluated"** everywhere (blue, not green); its Drawing check says **Not applicable** (no reference) and is not counted; Plinth walls (no predecessors) shows Predecessors **Not applicable**; summary cards show "Live Checks Passed 2", "Fully ready: 0", and the total of unevaluated checks; no task shows plain "Ready" | TC-135 | Pending |
+| TC-136 | Unavailable data is not a delay cause | W opens Report a Delay and selects Foundation pour | No suggested causes (nothing blocked or at risk); materials and RFI are not offered as causes because they were not evaluated | TC-136 | Pending |
 | TC-132 | Readiness board usability | Board: status filter, "All unfinished tasks", Reset, expand checks; open each evidence chip type | Counts and result text match the filter; chips open the task, the issue (scrolled into view) or the inspection panel | — (manual only) | Pending |
 | TC-133 | Delay screens layout and roles | 390 px and 900 px widths: Report a Delay form, register, Delay Chain; admin opens a delay | Forms stack and stay usable; chain scrolls horizontally; legal note visible; admin can read but has no review forms | — (manual only) | Pending |
 | TC-134 | Regression | Re-run Part K (K1–K7) and the demo readiness section on E1 | Plan approval, status rules, forecast, site issues, daily report and hold-point flows behave as before; the demo board still updates from demo screens | Part K automated checks + `hold-point-flow` scenarios | Pending |
 
 ### L-Automated checks
-- [ ] `npm test` passes 95 tests.
-- [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 31 scenarios.
+- [ ] `npm test` passes 99 tests.
+- [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 33 scenarios.
 - [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.

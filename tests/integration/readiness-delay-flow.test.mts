@@ -328,4 +328,47 @@ test("TC-131 impact follows plan changes; confirmed figures stay as recorded", a
   assert.deepEqual(impact?.confirmed, { taskFloat: 0, impactDays: 2, affectedCount: 1 });
 });
 
+test("TC-135 partial readiness: READY on live checks is labelled with the unevaluated count everywhere", async () => {
+  // Move the project start to today so no planned start has passed yet.
+  const now = new Date();
+  await prisma.project.update({ where: { id: pid }, data: { startDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) } });
+
+  as(pm);
+  const board = await svc.getProjectReadiness(pid);
+  const pour = board.rows.find((r) => r.taskId === ids.pour);
+  // Predecessor (steel) completed, supervisor and worker assigned, no open issue.
+  assert.equal(pour?.readiness.status, "READY");
+  assert.equal(pour?.readiness.fullyReady, false);
+  assert.equal(pour?.readiness.notEvaluatedCount, 2);
+  assert.equal(pour?.readiness.label, "Live checks passed · 2 not evaluated");
+  assert.equal(check(pour, "DRAWING")?.state, "NOT_APPLICABLE");
+
+  const walls = board.rows.find((r) => r.taskId === ids.walls);
+  // Its dependency was removed in TC-131: no predecessors is not applicable, not missing.
+  assert.equal(check(walls, "PREDECESSORS")?.state, "NOT_APPLICABLE");
+  assert.equal(walls?.readiness.notEvaluatedCount, 2);
+
+  const tank = board.rows.find((r) => r.taskId === ids.tank);
+  // Referenced drawing P-01 is counted; no workers keeps it at risk.
+  assert.equal(tank?.readiness.label, "At risk · 3 not evaluated");
+
+  assert.equal(board.counts.fullyReady, 0);
+  assert.equal(board.counts.liveChecksPassed, 2);
+  assert.equal(board.counts.notEvaluatedChecks, 2 + 2 + 3);
+
+  const badges = await svc.getTaskListReadiness(pid);
+  assert.deepEqual([badges[ids.pour].label, badges[ids.pour].notEvaluatedCount], ["Live checks passed · 2 not evaluated", 2]);
+  as(worker);
+  assert.equal((await svc.getMyTaskReadinessBadges())[ids.pour].label, "Live checks passed · 2 not evaluated");
+  as(pm);
+  assert.equal((await svc.getTaskReadiness(pid, ids.pour))?.readiness.label, "Live checks passed · 2 not evaluated");
+});
+
+test("TC-136 unavailable data never becomes a delay cause", async () => {
+  as(worker);
+  const pour = (await svc.getDelayReportOptions()).tasks.find((t) => t.id === ids.pour);
+  // Materials and RFI are not evaluated: nothing is suggested from them.
+  assert.deepEqual(pour?.suggestions, []);
+});
+
 test.after(async () => { await prisma.$disconnect(); });

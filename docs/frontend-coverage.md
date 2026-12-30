@@ -77,7 +77,7 @@ Routes are relative to `/dashboard`.
 | Q2 | M6 | Defects & Re-inspection | Supervisor, PM | `/projects/[id]/inspections/defects` | Demo | Age, re-inspect opens Q1; PASS resolves defects |
 | Q3 | M6 | RFIs | Supervisor/PM raise; Architect/PM answer | `/projects/[id]/rfis`, `/new` | Demo | Status and blocking filters, raise form |
 | Q4 | M6 | RFI Detail | Same | `/projects/[id]/rfis/[rfiId]` | Demo | Answer, close, follow-up; RAISED → ANSWERED → CLOSED |
-| E1 | M8 | Readiness Board | PM, Supervisor, Admin | `/projects/[id]/readiness` | **Live (hybrid)** + demo section | Live board: counts, 14-day look-ahead, status filter, six checks with evidence links; materials, drawing and RFI checks "not evaluated"; the earlier demo board stays in a collapsible DEMO section |
+| E1 | M8 | Readiness Board | PM, Supervisor, Admin | `/projects/[id]/readiness` | **Live (hybrid)** + demo section | Live board: counts (blocked, at risk, live checks passed, fully ready, unevaluated checks), 14-day look-ahead, status filter, six checks with evidence links; materials, blocking RFI and referenced drawings "Not evaluated", no predecessors / no drawing reference "Not applicable"; READY with unevaluated checks shown as "Live checks passed · N not evaluated"; the earlier demo board stays in a collapsible DEMO section |
 | E2 | M9 | Delay Reports | PM, Supervisor, Admin | `/projects/[id]/delays` | **Live** | Register with review counts and confirmed / suggested cause counts |
 | E3 | M9 | Delay Chain | PM (review); Supervisor, Admin (read) | `/projects/[id]/delays/[delayId]` | **Live** | Confirm / remove links (note), add project records, evidence changes, confirm / dismiss, corrective action, resolve, schedule impact and affected successors, legal note |
 | K1 | M5 | BOQ & Baseline | PM; others view | `/projects/[id]/boq` | Demo | (earlier group) |
@@ -222,7 +222,8 @@ live; checks and causes that need Modules 4, 6 or 7 are shown as "not evaluated"
 
 | Area | Live now | Still demo |
 |---|---|---|
-| Readiness checks | Predecessors (incl. hold point), assignment, failed hold-point inspection; warnings for open site issues, passed start, predecessor forecast, missing schedule | Materials, drawing approval, blocking RFI (shown as "not evaluated") |
+| Readiness checks | Predecessors (incl. hold point), assignment, failed hold-point inspection; warnings for open site issues, passed start, predecessor forecast, missing schedule | Materials, blocking RFI and referenced-drawing approval (shown as "Not evaluated" and counted) |
+| Readiness labels | Status rules unchanged; every badge and card shows the unevaluated count: "Blocked · N not evaluated", "At risk · N not evaluated", "Live checks passed · N not evaluated"; plain "Ready" only with nothing unevaluated and no warning. "Not applicable" (no predecessors, no drawing reference) is not counted | — |
 | Readiness screens | Board (E1), Task Details tab, badges on task list / My Tasks / Supervised Tasks, project overview counts | Demo board section on E1 |
 | Delay reporting | Worker / supervisor report on own tasks with readiness-suggested causes and a related site issue | — |
 | Delay review | PM confirms / removes / adds links, evidence changes, confirm / dismiss, corrective action, resolve | — |
@@ -238,8 +239,11 @@ New permission: `DELAY_MANAGE` (Project Manager). `DELAY_VIEW` is now also given
 
 | Check | Result |
 |---|---|
-| `npm test` | 95 tests pass |
-| `npm run test:integration` (PostgreSQL `*_test` database) | 31 scenarios pass (12 hold point / site issues + 19 readiness and delays) |
+| `npm test` | 99 tests pass |
+| `npm run test:integration` (PostgreSQL `*_test` database) | 33 scenarios pass (12 hold point / site issues + 21 readiness and delays) |
 | `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
 
-Manual browser tests TC-114 to TC-134 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.
+**Full readiness verification as defined in SRS 6.8 is pending live integration** of Modules 4 (materials),
+6 (RFIs) and 7 (drawing approval). Until then readiness results cover the live checks only and say so on screen.
+
+Manual browser tests TC-114 to TC-136 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.

@@ -272,7 +272,16 @@ async function TaskContent({ params }: TaskPageProps) {
         <CardHeader
           title="Task Readiness"
           description="Live checks before work starts. Every blocker shows the record that causes it."
-          actions={readiness ? <ReadinessBadge status={readiness.readiness.status} demo={false} /> : undefined}
+          actions={
+            readiness ? (
+              <ReadinessBadge
+                status={readiness.readiness.status}
+                label={readiness.readiness.label}
+                notEvaluatedCount={readiness.readiness.notEvaluatedCount}
+                demo={false}
+              />
+            ) : undefined
+          }
         />
         {readiness ? (
           <>

@@ -59,7 +59,7 @@ export default function LiveReadinessBoard({ projectId, rows }: { projectId: str
             <option value="ALL">All statuses</option>
             <option value="BLOCKED">Blocked</option>
             <option value="AT_RISK">At risk</option>
-            <option value="READY">Ready</option>
+            <option value="READY">Live checks passed / Ready</option>
           </select>
         </div>
 
@@ -103,7 +103,12 @@ export default function LiveReadinessBoard({ projectId, rows }: { projectId: str
                       {row.isCritical ? " · critical" : ""}
                     </p>
                   </div>
-                  <ReadinessBadge status={row.readiness.status} demo={false} />
+                  <ReadinessBadge
+                    status={row.readiness.status}
+                    label={row.readiness.label}
+                    notEvaluatedCount={row.readiness.notEvaluatedCount}
+                    demo={false}
+                  />
                 </div>
 
                 <p className="break-words text-sm">{row.readiness.summary}</p>

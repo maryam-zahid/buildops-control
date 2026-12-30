@@ -19,5 +19,15 @@ export type ProjectReadiness = {
   today: string;
   rows: TaskReadinessRow[];
   /* Counts within the look-ahead window. */
-  counts: { blocked: number; atRisk: number; ready: number; inWindow: number };
+  counts: {
+    blocked: number;
+    atRisk: number;
+    /* READY with every applicable check evaluated and no warning. */
+    fullyReady: number;
+    /* READY on the live checks, with some checks not evaluated. */
+    liveChecksPassed: number;
+    inWindow: number;
+    /* Sum of unevaluated checks across the counted tasks. */
+    notEvaluatedChecks: number;
+  };
 };

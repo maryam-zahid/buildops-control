@@ -38,6 +38,20 @@ test("readiness blockers and warnings become one suggestion per record", () => {
   ]);
 });
 
+test("not evaluated and not applicable checks never become delay causes", () => {
+  const partial = {
+    status: "READY",
+    summary: "",
+    checks: [
+      { key: "MATERIALS", label: "", state: "NOT_EVALUATED", detail: "", evidence: [{ kind: "TASK", id: "x", label: "x", detail: "x" }] },
+      { key: "DRAWING", label: "", state: "NOT_APPLICABLE", detail: "", evidence: [] },
+      { key: "RFI", label: "", state: "NOT_EVALUATED", detail: "", evidence: [] },
+    ],
+    warnings: [],
+  };
+  assert.deepEqual(suggestDelayCauses("t1", partial), []);
+});
+
 test("passing and not-evaluated checks give no suggestions", () => {
   const ready = { status: "READY", summary: "", checks: readiness.checks.map((check) => ({ ...check, state: check.state === "NOT_EVALUATED" ? "NOT_EVALUATED" : "OK" })), warnings: [] };
   assert.deepEqual(suggestDelayCauses("t1", ready), []);
