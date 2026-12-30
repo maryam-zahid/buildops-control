@@ -172,7 +172,7 @@ export function calculateCriticalPath(
 ======================================== */
 
 export type ForecastTask = CpmTask & {
-  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+  status: "NOT_STARTED" | "IN_PROGRESS" | "AWAITING_INSPECTION" | "COMPLETED";
   progressPercent: number;
   actualStartOffset: number | null;
   actualFinishOffset: number | null;

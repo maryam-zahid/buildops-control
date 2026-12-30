@@ -17,6 +17,9 @@ test("site work runs only on active projects; reviews and issues also on hold", 
   assert.equal(siteActivityError("ON_HOLD", "REVIEW_PROGRESS"), null);
   assert.equal(siteActivityError("ON_HOLD", "REPORT_ISSUE"), null);
   assert.notEqual(siteActivityError("PLANNING", "REPORT_ISSUE"), null);
+
+  assert.equal(siteActivityError("ON_HOLD", "RECORD_INSPECTION"), null);
+  assert.match(siteActivityError("COMPLETED", "RECORD_INSPECTION"), /Inspections can be recorded/);
 });
 
 test("planning is locked only after completion", () => {

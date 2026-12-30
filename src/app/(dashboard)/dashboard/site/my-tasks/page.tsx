@@ -67,7 +67,7 @@ async function MyTasksContent() {
         <SiteTaskList
           tasks={tasks}
           action={(task) =>
-            task.status === "COMPLETED"
+            task.status === "COMPLETED" || task.status === "AWAITING_INSPECTION"
               ? null
               : { href: `/dashboard/site/my-tasks/${task.id}/submit`, label: "Submit Progress" }
           }

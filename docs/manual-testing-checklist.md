@@ -246,14 +246,14 @@ npx tsc --noEmit
 npx eslint .
 npm run build
 ```
-- [ ] `npm test` passes **63 tests** (BOQ, CPM, forecast, progress, project status rules, stock, purchasing, project rules and demo data consistency).
+- [ ] `npm test` passes **71 tests** (BOQ, CPM, forecast, progress, project status rules, hold point, stock, purchasing, project rules and demo data consistency).
 - [ ] TypeScript, ESLint and the production build finish without errors.
 
 ---
 
 ## Part K — Module 2/3 completion (feature/module-2-3-completion)
 
-Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds migration `20261230090000_complete_planning_site_reporting`).
+Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds migrations `20261230090000_complete_planning_site_reporting` and `20261230120000_add_hold_point_inspections`).
 
 ### K1 Plan approval and baseline (PM)
 - [ ] New project (Planning): Schedule page shows "Plan Approval", the four date cards and "Not approved" for the baseline finish.
@@ -286,5 +286,19 @@ Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds migrati
 ### K5 Daily site report fields
 - [ ] Work Performed, Weather and Supervisor Remarks save, show in Recent Reports and on the PM's Site Reports page.
 
-### K6 Automated checks
-- [ ] `npm test` passes 63 tests; `npx tsc --noEmit`, `npx eslint src tests` and `npm run build` finish without errors.
+### K6 Hold-point inspection (G5)
+Set up: task A "Footing steel" with **Hold-point inspection: Required**, task B "Site clearing" without it, task C "Foundation pour" depending on A. Same supervisor on all three.
+- [ ] B: verify to 100% → status **Completed** (unchanged behaviour), no inspection panel on its Task Details.
+- [ ] Worker tries to submit on C while A is not passed → page shows "blocked until the hold-point inspection passes for: Footing steel"; a forged submit is refused.
+- [ ] A: verify to 100% (one report corrected) → status **Awaiting Inspection**; worker's My Tasks hides Submit Progress; Supervised Tasks shows the "Awaiting Inspection" card and a **Record Inspection** button.
+- [ ] Another supervisor, the PM, the admin and the worker see the panel and history but no form.
+- [ ] Task supervisor: FAIL without a reason → field error. FAIL with a reason → "back In Progress"; verified quantity and 100% bar unchanged; history shows INS-0001 FAIL with reason, inspector and time.
+- [ ] After FAIL: worker cannot add quantity; C still blocked; PM: removing the A → C dependency, unticking the hold point or changing A's planned quantity → error; marking the project Completed → error.
+- [ ] Re-inspection PASS (attempt 2) → A **Completed**, Actual Finish = today; C can now receive progress; a third inspection on A → "already passed".
+- [ ] Audit log shows INSPECTION_FAILED and INSPECTION_PASSED with attempt and reason.
+- [ ] Mobile 390 px: PASS / FAIL options stack, buttons full width, history readable.
+
+### K7 Automated checks
+- [ ] `npm test` passes 71 tests.
+- [ ] `npm run test:integration` against a database whose name ends with `_test` (migrations applied) passes 12 scenarios; against any other database it refuses to run.
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.

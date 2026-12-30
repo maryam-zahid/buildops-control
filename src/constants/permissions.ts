@@ -38,6 +38,9 @@ export const Permission = {
   PROGRESS_VIEW: "PROGRESS_VIEW",
   DAILY_REPORT_MANAGE: "DAILY_REPORT_MANAGE",
 
+  // Hold-point inspection PASS / FAIL (Module 6 inspection table, live for hold points)
+  INSPECTION_RECORD: "INSPECTION_RECORD",
+
   // Read-only monitoring of a project's site records
   SITE_REPORT_VIEW: "SITE_REPORT_VIEW",
 
@@ -116,6 +119,7 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VERIFY,
     Permission.PROGRESS_VIEW,
     Permission.DAILY_REPORT_MANAGE,
+    Permission.INSPECTION_RECORD,
     Permission.SITE_REPORT_VIEW,
     Permission.NOTIFICATION_VIEW,
     Permission.SITE_ISSUE_REPORT,

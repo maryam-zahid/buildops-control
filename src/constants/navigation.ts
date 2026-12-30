@@ -239,6 +239,7 @@ const operationalPermissions: readonly Permission[] = [
   Permission.PROGRESS_VERIFY,
   Permission.DAILY_REPORT_MANAGE,
   Permission.SITE_ISSUE_REPORT,
+  Permission.INSPECTION_RECORD,
 ];
 
 export function getNavigationPermissions(

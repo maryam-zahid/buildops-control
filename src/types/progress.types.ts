@@ -24,6 +24,8 @@ export type WorkerTaskItem = {
 
 export type SubmissionTask = WorkerTaskItem & {
   remainingQuantity: number | null;
+  /* Why progress cannot be submitted now (status, inspection, predecessors). */
+  blockedReason: string | null;
 };
 
 export type ProgressReportItem = {
@@ -85,6 +87,7 @@ export type ProjectProgressSummary = {
     total: number;
     notStarted: number;
     inProgress: number;
+    awaitingInspection: number;
     completed: number;
     critical: number;
   };

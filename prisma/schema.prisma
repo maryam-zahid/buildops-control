@@ -56,6 +56,7 @@ model User {
   dailySiteReports     DailySiteReport[]   @relation("DailySiteReportSupervisor")
   reportedSiteIssues   SiteIssue[]         @relation("SiteIssueReporter")
   resolvedSiteIssues   SiteIssue[]         @relation("SiteIssueResolver")
+  inspections          Inspection[]        @relation("InspectionInspector")
 
   // Indexes
   @@index([role])
@@ -152,6 +153,7 @@ model Project {
   tasks        Task[]
   dailyReports DailySiteReport[]
   siteIssues   SiteIssue[]
+  inspections  Inspection[]
 
   @@index([status])
   @@index([clientId])
@@ -207,6 +209,8 @@ enum TaskPriority {
 enum TaskStatus {
   NOT_STARTED
   IN_PROGRESS
+  // 100% verified, waiting for the required hold-point inspection
+  AWAITING_INSPECTION
   COMPLETED
 }
 
@@ -276,6 +280,7 @@ model Task {
   assignments  TaskAssignment[]
   reports      ProgressReport[]
   siteIssues   SiteIssue[]
+  inspections  Inspection[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -441,4 +446,52 @@ model SiteIssue {
   @@index([status])
   @@index([reportedById])
   @@map("site_issues")
+}
+
+// ==========================================
+// INSPECTIONS (MODULE 6 table; hold point is live)
+// One row per inspection attempt, never updated or deleted, so the
+// table is also the re-inspection history. The rest of Module 6
+// (checklist items, defects, RFIs) is demo-only for now and will add
+// child tables and purposes to this same model.
+// ==========================================
+
+enum InspectionPurpose {
+  HOLD_POINT
+}
+
+enum InspectionResult {
+  PASS
+  FAIL
+}
+
+model Inspection {
+  id            String            @id @default(cuid())
+  projectId     String
+  taskId        String
+  code          String
+  purpose       InspectionPurpose @default(HOLD_POINT)
+  attempt       Int
+  result        InspectionResult
+  notes         String?
+  failureReason String?
+  inspectorId   String
+  inspectedAt   DateTime          @default(now())
+
+  // Task progress at the time of inspection (verified progress is kept
+  // separate; inspection never changes quantities).
+  verifiedQuantityAtInspection Float
+  progressPercentAtInspection  Float
+
+  createdAt DateTime @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  inspector User    @relation("InspectionInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, code])
+  @@unique([taskId, purpose, attempt])
+  @@index([taskId])
+  @@index([inspectorId])
+  @@map("inspections")
 }

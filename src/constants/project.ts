@@ -62,12 +62,14 @@ export const taskPriorityColors: Record<TaskPriority, string> = {
 export const taskStatusLabels: Record<TaskStatus, string> = {
   NOT_STARTED: "Not Started",
   IN_PROGRESS: "In Progress",
+  AWAITING_INSPECTION: "Awaiting Inspection",
   COMPLETED: "Completed",
 };
 
 export const taskStatusColors: Record<TaskStatus, string> = {
   NOT_STARTED: "text-muted",
   IN_PROGRESS: "text-info",
+  AWAITING_INSPECTION: "text-warning",
   COMPLETED: "text-success",
 };
 

@@ -11,6 +11,7 @@ import { requirePermission } from "@/lib/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { calculateTaskPercent, remainingQuantity } from "@/lib/progress";
 import { siteActivityError } from "@/lib/project-status-rules";
+import { dependentWorkError, statusAfterVerification } from "@/lib/hold-point";
 
 import { Permission } from "@/constants/permissions";
 
@@ -160,6 +161,7 @@ export async function reviewProgressReport(input: unknown) {
               verifiedQuantity: true,
               status: true,
               actualStart: true,
+              requiresHoldPoint: true,
               project: { select: { status: true } },
             },
           },
@@ -229,6 +231,26 @@ export async function reviewProgressReport(input: unknown) {
 
       // Verify / correct: verified quantity moves task progress.
 
+      const remainingBefore = remainingQuantity(task);
+
+      if (remainingBefore === 0) {
+        throw new DomainError(
+          "All planned work on this task is already verified, so no more quantity can be added. Reject this report instead."
+        );
+      }
+
+      // Dependent work stays blocked until hold-point predecessors pass.
+      const predecessors = await tx.taskDependency.findMany({
+        where: { successorId: task.id },
+        select: { predecessor: { select: { name: true, requiresHoldPoint: true, status: true } } },
+      });
+
+      const blocked = dependentWorkError(predecessors.map((item) => item.predecessor));
+
+      if (blocked) {
+        throw new DomainError(blocked);
+      }
+
       const verifiedQuantity =
         data.decision === "CORRECT"
           ? (data.verifiedQuantity as number)
@@ -251,8 +273,9 @@ export async function reviewProgressReport(input: unknown) {
         verifiedQuantity: newVerifiedQuantity,
       });
 
-      const taskStatus =
-        progressPercent >= 100 ? TaskStatus.COMPLETED : TaskStatus.IN_PROGRESS;
+      // 100% without a hold point completes the task (unchanged);
+      // with a hold point it waits for the inspection (G5).
+      const taskStatus = statusAfterVerification(progressPercent, task.requiresHoldPoint) as TaskStatus;
 
       // A corrected report keeps its own status (SRS state diagram).
       const reportStatus =
@@ -261,7 +284,8 @@ export async function reviewProgressReport(input: unknown) {
           : ProgressReportStatus.VERIFIED;
 
       // Actual start = earliest verified work date; actual finish =
-      // the day the last quantity was verified.
+      // the day the last quantity was verified (or, with a hold point,
+      // the day the inspection passes).
       const actualStart =
         task.actualStart && task.actualStart <= report.workDate
           ? task.actualStart

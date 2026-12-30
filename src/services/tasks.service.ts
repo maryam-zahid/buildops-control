@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Role } from "@/generated/prisma/enums";
+import { Role, TaskStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -8,6 +8,12 @@ import { DomainError } from "@/lib/action-errors";
 import { CpmCycleError, wouldCreateCycle } from "@/lib/cpm";
 import { requireProjectAccess } from "@/lib/project-access";
 import { planEditError } from "@/lib/project-status-rules";
+import { calculateTaskPercent } from "@/lib/progress";
+import {
+  dependencyRemovalError,
+  holdPointLockReason,
+  statusAfterVerification,
+} from "@/lib/hold-point";
 
 import { Permission } from "@/constants/permissions";
 
@@ -461,7 +467,48 @@ export async function updateTask(
       );
     }
 
-    await tx.task.update({ where: { id: taskId }, data });
+    // G5: the PM cannot bypass an inspection by editing the plan.
+
+    const holdPointChanged = existing.requiresHoldPoint !== data.requiresHoldPoint;
+    const quantityChanged = existing.plannedQuantity !== data.plannedQuantity;
+
+    if (holdPointChanged || quantityChanged) {
+      const inspectionCount = await tx.inspection.count({ where: { taskId } });
+      const lockReason = holdPointLockReason({ ...existing, inspectionCount });
+
+      if (lockReason) {
+        throw new DomainError(lockReason, holdPointChanged ? "requiresHoldPoint" : "plannedQuantity");
+      }
+    }
+
+    // Keep percent and status consistent with the new plan values
+    // (e.g. a lower planned quantity can bring verified work to 100%).
+
+    const progressPercent = calculateTaskPercent({
+      plannedEffort: data.plannedEffort,
+      plannedQuantity: data.plannedQuantity,
+      verifiedQuantity: existing.verifiedQuantity,
+    });
+
+    const hasVerifiedWork = existing.verifiedQuantity > 0;
+    const isOpen =
+      existing.status === TaskStatus.NOT_STARTED || existing.status === TaskStatus.IN_PROGRESS;
+
+    const status =
+      isOpen && hasVerifiedWork
+        ? (statusAfterVerification(progressPercent, data.requiresHoldPoint) as TaskStatus)
+        : existing.status;
+
+    const now = new Date();
+    const actualFinish =
+      status === TaskStatus.COMPLETED && existing.status !== TaskStatus.COMPLETED
+        ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+        : existing.actualFinish;
+
+    await tx.task.update({
+      where: { id: taskId },
+      data: { ...data, progressPercent, status, actualFinish },
+    });
 
     await createAuditLog(
       {
@@ -475,6 +522,8 @@ export async function updateTask(
           changedFields,
           previousDurationDays: existing.durationDays,
           newDurationDays: data.durationDays,
+          previousStatus: existing.status,
+          newStatus: status,
         },
       },
       tx
@@ -571,12 +620,34 @@ export async function removeDependency(
         successorId: true,
         predecessorId: true,
         successor: { select: { name: true } },
-        predecessor: { select: { name: true } },
+        predecessor: {
+          select: {
+            name: true,
+            requiresHoldPoint: true,
+            status: true,
+            progressPercent: true,
+            inspections: {
+              select: { result: true },
+              orderBy: { attempt: "desc" },
+              take: 1,
+            },
+          },
+        },
       },
     });
 
     if (!dependency) {
       return { changed: false };
+    }
+
+    // Removing the link must not unblock work behind a due or failed inspection.
+    const removalError = dependencyRemovalError({
+      ...dependency.predecessor,
+      lastResult: dependency.predecessor.inspections[0]?.result ?? null,
+    });
+
+    if (removalError) {
+      throw new DomainError(removalError);
     }
 
     await tx.taskDependency.delete({ where: { id: dependency.id } });

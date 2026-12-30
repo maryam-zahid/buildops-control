@@ -69,6 +69,10 @@ test("a late critical task pushes the project; a task with float does not", () =
 test("an unfinished task at 100% is forecast to finish no earlier than today", () => {
   const tasks = [base("A", 3, { status: "IN_PROGRESS", progressPercent: 100, actualStartOffset: 0 })];
   assert.equal(calculateForecast(tasks, [], 6).forecastDuration, 7);
+
+  // Awaiting its hold-point inspection: still unfinished, so not before today.
+  const awaiting = [base("A", 3, { status: "AWAITING_INSPECTION", progressPercent: 100, actualStartOffset: 0 })];
+  assert.equal(calculateForecast(awaiting, [], 6).forecastDuration, 7);
 });
 
 test("daysBetween counts whole UTC calendar days", () => {

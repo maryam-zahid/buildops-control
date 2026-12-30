@@ -16,7 +16,8 @@ export type SiteActivity =
   | "REVIEW_PROGRESS"
   | "DAILY_REPORT"
   | "REPORT_ISSUE"
-  | "RESOLVE_ISSUE";
+  | "RESOLVE_ISSUE"
+  | "RECORD_INSPECTION";
 
 const statusNames: Record<ProjectStatusValue, string> = {
   PLANNING: "in planning",
@@ -35,6 +36,8 @@ const siteActivityStatuses: Record<SiteActivity, ProjectStatusValue[]> = {
   // Problems can be raised and closed while the site is paused.
   REPORT_ISSUE: ["ACTIVE", "ON_HOLD"],
   RESOLVE_ISSUE: ["ACTIVE", "ON_HOLD"],
+  // Inspecting work that is already done, like reviewing progress.
+  RECORD_INSPECTION: ["ACTIVE", "ON_HOLD"],
 };
 
 const siteActivityNames: Record<SiteActivity, string> = {
@@ -43,6 +46,7 @@ const siteActivityNames: Record<SiteActivity, string> = {
   DAILY_REPORT: "Daily site reports can be saved",
   REPORT_ISSUE: "Site issues can be reported",
   RESOLVE_ISSUE: "Site issues can be resolved",
+  RECORD_INSPECTION: "Inspections can be recorded",
 };
 
 /* Returns an error message, or null when the activity is allowed. */

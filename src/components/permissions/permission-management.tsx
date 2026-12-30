@@ -99,6 +99,7 @@ const permissionLabels: Record<
   PROGRESS_VIEW: "View Verified Progress",
 
   DAILY_REPORT_MANAGE: "Manage Daily Site Reports",
+  INSPECTION_RECORD: "Record Hold-point Inspections",
   SITE_REPORT_VIEW: "View Project Site Reports",
   SITE_ISSUE_REPORT: "Report Site Issues",
   NOTIFICATION_VIEW: "View Notifications",

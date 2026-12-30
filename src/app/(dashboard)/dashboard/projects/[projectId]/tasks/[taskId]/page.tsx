@@ -8,6 +8,7 @@ import {
   getTaskDetails,
   getTaskManagementOptions,
 } from "@/services/tasks.service";
+import { getHoldPointPanel } from "@/services/inspections.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -20,6 +21,7 @@ import DependencyManager from "@/components/tasks/dependency-manager";
 import TaskTeamManager from "@/components/tasks/task-team-manager";
 import PhotoGallery from "@/components/site/photo-gallery";
 import TaskTabs from "@/components/tasks/task-tabs";
+import HoldPointPanel from "@/components/tasks/hold-point-panel";
 import TaskDemoPanel, { type TaskDemoKind } from "@/components/readiness/task-demo-panels";
 import { todayInPakistan } from "@/lib/dates";
 
@@ -53,10 +55,11 @@ async function TaskContent({ params }: TaskPageProps) {
 
   const user = await requirePageProjectAccess(projectId, Permission.TASK_VIEW);
 
-  const [task, options, permissions] = await Promise.all([
+  const [task, options, permissions, holdPoint] = await Promise.all([
     getTaskDetails(projectId, taskId),
     getTaskManagementOptions(projectId, taskId),
     getEffectivePermissions(user.role),
+    getHoldPointPanel(projectId, taskId),
   ]);
 
   if (!task) {
@@ -79,6 +82,12 @@ async function TaskContent({ params }: TaskPageProps) {
     { label: "Verified Quantity", value: formatQuantity(task.verifiedQuantity, task.unit) },
     { label: "Planned Start", value: formatDate(task.plannedStart) },
     { label: "Planned Finish", value: formatDate(task.plannedEnd) },
+    {
+      label: "Baseline",
+      value: task.baselineStart ? `${formatDate(task.baselineStart)} – ${formatDate(task.baselineEnd)}` : "Plan not approved",
+    },
+    { label: "Actual Start", value: task.actualStart ? formatDate(task.actualStart) : "Not started" },
+    { label: "Actual Finish", value: task.actualFinish ? formatDate(task.actualFinish) : "Not finished" },
     { label: "Hold-point Inspection", value: task.requiresHoldPoint ? "Required" : "Not required" },
     { label: "Drawing Reference", value: task.drawingReference ?? "Not specified" },
   ];
@@ -113,7 +122,7 @@ async function TaskContent({ params }: TaskPageProps) {
             key: "overview",
             label: "Overview",
             content: (
-              <>
+              <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 desktop:grid-cols-3">
         <Card className="space-y-5 desktop:col-span-2">
           <CardHeader
@@ -164,7 +173,8 @@ async function TaskContent({ params }: TaskPageProps) {
         </Card>
       </div>
 
-              </>
+      {holdPoint && <HoldPointPanel projectId={projectId} taskId={taskId} data={holdPoint} />}
+              </div>
             ),
           },
           {

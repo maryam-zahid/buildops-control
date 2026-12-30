@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:generate": "prisma generate --config ./prisma7.config.ts",
     "postinstall": "prisma generate --config ./prisma7.config.ts",
-    "test": "node --import ./tests/register-alias.mjs --test \"tests/*.test.mjs\""
+    "test": "node --import ./tests/register-alias.mjs --test \"tests/*.test.mjs\"",
+    "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --no-warnings --test \"tests/integration/*.test.mts\""
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.0",

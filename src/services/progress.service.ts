@@ -169,6 +169,7 @@ export async function getProjectProgress(
       total: tasks.length,
       notStarted: tasks.filter((task) => task.status === TaskStatus.NOT_STARTED).length,
       inProgress: tasks.filter((task) => task.status === TaskStatus.IN_PROGRESS).length,
+      awaitingInspection: tasks.filter((task) => task.status === TaskStatus.AWAITING_INSPECTION).length,
       completed: tasks.filter((task) => task.status === TaskStatus.COMPLETED).length,
       critical: tasks.filter((task) => task.isCritical).length,
     },
