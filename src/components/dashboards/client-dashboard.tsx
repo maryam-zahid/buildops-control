@@ -6,6 +6,7 @@ import { getClientSummary } from "@/services/dashboard.service";
 
 import RoleWorkspace from "./role-workspace";
 import { ClientDemoPanel } from "./demo-panels";
+import { ClientConfirmedDelays } from "./live-readiness-delays";
 
 import { todayInPakistan } from "@/lib/dates";
 
@@ -79,6 +80,8 @@ export default async function ClientDashboard({
           ))
         )}
       </Card>
+
+      {projects.length > 0 && <ClientConfirmedDelays projects={projects.map((project) => ({ id: project.id, name: project.name }))} />}
 
       {projects.length > 0 && <ClientDemoPanel projects={projects.map((project) => ({ id: project.id, name: project.name }))} today={todayInPakistan()} />}
     </RoleWorkspace>
