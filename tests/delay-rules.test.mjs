@@ -8,6 +8,8 @@ import {
   nextDelayCode,
   delayCauseTypes,
   delayCauseLabels,
+  overdueBlockedTasks,
+  summarizeDelays,
 } from "../src/lib/delay-rules.ts";
 
 const readiness = {
@@ -126,4 +128,46 @@ test("evidence changes compare the snapshot with the record now", () => {
 test("a predecessor behind plan suggests an incomplete-predecessor cause", () => {
   const behind = { status: "AT_RISK", summary: "", checks: [], warnings: [{ key: "PREDECESSOR_BEHIND", detail: "", evidence: [{ kind: "TASK", id: "p9", label: "PCC", detail: "20 points behind plan" }] }] };
   assert.deepEqual(suggestDelayCauses("t1", behind).map((s) => [s.key, s.causeType]), [["TASK:p9", "INCOMPLETE_PREDECESSOR"]]);
+});
+
+/* ---------- Readiness → Delay suggestion ---------- */
+
+test("overdueBlockedTasks keeps blocked, not-started tasks past planned start with no open delay", () => {
+  const rows = [
+    { taskId: "a", taskStatus: "NOT_STARTED", plannedStart: "2026-12-20T00:00:00.000Z", readiness: { status: "BLOCKED" } },
+    { taskId: "b", taskStatus: "NOT_STARTED", plannedStart: "2026-12-30T00:00:00.000Z", readiness: { status: "BLOCKED" } }, // starts today
+    { taskId: "c", taskStatus: "NOT_STARTED", plannedStart: "2026-12-20T00:00:00.000Z", readiness: { status: "AT_RISK" } },
+    { taskId: "d", taskStatus: "IN_PROGRESS", plannedStart: "2026-12-20T00:00:00.000Z", readiness: { status: "BLOCKED" } },
+    { taskId: "e", taskStatus: "NOT_STARTED", plannedStart: null, readiness: { status: "BLOCKED" } },
+    { taskId: "f", taskStatus: "NOT_STARTED", plannedStart: "2026-12-01T00:00:00.000Z", readiness: { status: "BLOCKED" } }, // has open delay
+  ];
+  const result = overdueBlockedTasks(rows, "2026-12-30T00:00:00.000Z", new Set(["f"]));
+  assert.deepEqual(result.map((row) => row.taskId), ["a"]);
+});
+
+/* ---------- Delay summary ---------- */
+
+test("summarizeDelays groups by cause, leaves out dismissed and adds confirmed impact", () => {
+  const summary = summarizeDelays([
+    { causeType: "MATERIAL_SHORTAGE", status: "CONFIRMED", confirmedImpactDays: 2 },
+    { causeType: "MATERIAL_SHORTAGE", status: "RESOLVED", confirmedImpactDays: 1 },
+    { causeType: "MATERIAL_SHORTAGE", status: "REPORTED", confirmedImpactDays: null },
+    { causeType: "WEATHER", status: "CONFIRMED", confirmedImpactDays: 0 },
+    { causeType: "WEATHER", status: "CONFIRMED", confirmedImpactDays: null },
+    { causeType: "OTHER", status: "DISMISSED", confirmedImpactDays: 5 },
+  ]);
+  assert.equal(summary.counted, 5);
+  assert.equal(summary.totalImpactDays, 3);
+  assert.deepEqual(
+    summary.causes.map((cause) => [cause.causeType, cause.count, cause.confirmed, cause.impactDays]),
+    [
+      ["MATERIAL_SHORTAGE", 3, 2, 3],
+      ["WEATHER", 2, 2, 0],
+    ]
+  );
+  assert.equal(summary.causes[0].label, "Material shortage");
+});
+
+test("summarizeDelays of no delays is empty", () => {
+  assert.deepEqual(summarizeDelays([]), { counted: 0, totalImpactDays: 0, causes: [] });
 });

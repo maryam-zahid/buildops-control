@@ -25,6 +25,7 @@ import {
   evidenceChanges,
   linkReviewError,
   nextDelayCode,
+  overdueBlockedTasks,
   pickSuggestions,
   resolveDelayError,
   suggestDelayCauses,
@@ -51,6 +52,7 @@ import type {
   DelayLinkView,
   DelayListItem,
   ConfirmedDelaySummaryItem,
+  DelayReportSuggestion,
   DelayImpactView,
   DelayReportOptions,
   LinkableRecord,
@@ -409,6 +411,7 @@ const delayListSelect = {
   task: { select: { name: true } },
   project: { select: { name: true } },
   reportedBy: { select: { firstName: true, lastName: true } },
+  confirmedImpactDays: true,
   links: { select: { status: true } },
 } satisfies Prisma.DelayReportSelect;
 
@@ -435,6 +438,7 @@ function toDelayListItem(delay: DelayListRow): DelayListItem {
     linkCount: active.length,
     confirmedLinkCount: active.filter((link) => link.status === DelayLinkStatus.CONFIRMED).length,
     suggestedLinkCount: active.filter((link) => link.status === DelayLinkStatus.SUGGESTED).length,
+    confirmedImpactDays: delay.confirmedImpactDays,
   };
 }
 
@@ -992,5 +996,27 @@ export async function getConfirmedDelaySummary(projectId: string): Promise<Confi
     status: delay.status === DelayStatus.RESOLVED ? "RESOLVED" : "CONFIRMED",
     confirmedAt: delay.decidedAt?.toISOString() ?? null,
     resolvedAt: delay.resolvedAt?.toISOString() ?? null,
+  }));
+}
+
+/* Readiness → Delay: blocked tasks past their planned start with no open
+   delay, offered to the Project Manager as delay reports to create. */
+
+export async function getDelayReportSuggestions(projectId: string): Promise<DelayReportSuggestion[]> {
+  await requireDelayManager(projectId);
+
+  const [{ today, rows }, open] = await Promise.all([
+    computeProjectReadiness(projectId),
+    prisma.delayReport.findMany({
+      where: { projectId, status: { in: [DelayStatus.REPORTED, DelayStatus.CONFIRMED] } },
+      select: { taskId: true },
+    }),
+  ]);
+
+  return overdueBlockedTasks(rows, today, new Set(open.map((delay) => delay.taskId))).map((row) => ({
+    taskId: row.taskId,
+    taskName: row.taskName,
+    plannedStart: row.plannedStart!,
+    summary: row.readiness.summary,
   }));
 }

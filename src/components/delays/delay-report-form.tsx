@@ -27,11 +27,14 @@ import type { DelayReportTaskOption, MyDelayReportItem } from "@/types/delay.typ
 
 const initialState: ActionState = { success: false, message: "" };
 
-export function DelayReportForm({ tasks }: { tasks: DelayReportTaskOption[] }) {
+/* initialTaskId: a task chosen from a readiness suggestion; its readiness
+   causes are ticked and the first one becomes the main cause. */
+export function DelayReportForm({ tasks, initialTaskId }: { tasks: DelayReportTaskOption[]; initialTaskId?: string }) {
   const [state, formAction, pending] = useActionState(reportDelayAction, initialState);
-  const [taskId, setTaskId] = useState("");
-  const [causeType, setCauseType] = useState<DelayCauseTypeValue | "">("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const initialTask = tasks.find((item) => item.id === initialTaskId);
+  const [taskId, setTaskId] = useState(initialTask?.id ?? "");
+  const [causeType, setCauseType] = useState<DelayCauseTypeValue | "">(initialTask?.suggestions[0]?.causeType ?? "");
+  const [selected, setSelected] = useState<string[]>(initialTask?.suggestions.map((item) => item.key) ?? []);
   const [formKey, setFormKey] = useState(0);
   const [handledState, setHandledState] = useState(state);
 
@@ -50,7 +53,7 @@ export function DelayReportForm({ tasks }: { tasks: DelayReportTaskOption[] }) {
   const errors = state.errors ?? {};
 
   return (
-    <form key={formKey} action={formAction} className="app-card max-w-4xl space-y-6" aria-busy={pending}>
+    <form key={formKey} id="report-delay" action={formAction} className="app-card max-w-4xl space-y-6" aria-busy={pending}>
       <CardHeader
         title="Report a Delay"
         description="Saved straight away for the Project Manager. Tick the records that explain the delay; the system suggests them from the task's readiness."

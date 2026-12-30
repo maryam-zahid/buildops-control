@@ -237,3 +237,84 @@ export function evidenceChanges(
     .filter((field) => text(before[field]) !== text(after[field]))
     .map((field) => ({ field, before: text(before[field]), after: text(after[field]) }));
 }
+
+/* ---------- Readiness → Delay (SRS 6.9 §8, Recommended Addition) ----------
+   "jab BLOCKED task apni planned start guzar jaye, system PM ko suggest
+   karta hai 'delay report banayein' aur readiness ka responsible record
+   cause ke taur par pehle se bhar deta hai."
+   A task is suggested when it is BLOCKED, has not started, its planned
+   start date is before today, and it has no open (reported or confirmed)
+   delay yet. Dates are compared as YYYY-MM-DD (UTC). */
+
+export type DelaySuggestionRow = {
+  taskId: string;
+  taskStatus: string;
+  plannedStart: string | null;
+  readiness: { status: string };
+};
+
+export function overdueBlockedTasks<T extends DelaySuggestionRow>(rows: readonly T[], today: string, openDelayTaskIds: ReadonlySet<string>): T[] {
+  const day = today.slice(0, 10);
+
+  return rows.filter(
+    (row) =>
+      row.readiness.status === "BLOCKED" &&
+      row.taskStatus === "NOT_STARTED" &&
+      row.plannedStart !== null &&
+      row.plannedStart.slice(0, 10) < day &&
+      !openDelayTaskIds.has(row.taskId)
+  );
+}
+
+/* ---------- Project delay summary (SRS 6.9 §4, §9, §14) ----------
+   "summary (delays by cause type, total impact)". Dismissed reports are
+   left out. The impact is the project-finish change recorded for each
+   delay when the Project Manager confirmed it; the total adds those
+   figures, counting a negative or missing figure as 0. */
+
+export type DelaySummaryInput = {
+  causeType: DelayCauseTypeValue;
+  status: DelayStatusValue;
+  confirmedImpactDays: number | null;
+};
+
+export type DelayCauseSummary = {
+  causeType: DelayCauseTypeValue;
+  label: string;
+  count: number;
+  confirmed: number;
+  impactDays: number;
+};
+
+export function summarizeDelays(delays: readonly DelaySummaryInput[]) {
+  const byCause = new Map<DelayCauseTypeValue, DelayCauseSummary>();
+  let totalImpactDays = 0;
+  let counted = 0;
+
+  for (const delay of delays) {
+    if (delay.status === "DISMISSED") continue;
+    counted += 1;
+
+    const entry = byCause.get(delay.causeType) ?? {
+      causeType: delay.causeType,
+      label: delayCauseLabels[delay.causeType],
+      count: 0,
+      confirmed: 0,
+      impactDays: 0,
+    };
+    entry.count += 1;
+
+    if (delay.status === "CONFIRMED" || delay.status === "RESOLVED") {
+      const days = Math.max(0, delay.confirmedImpactDays ?? 0);
+      entry.confirmed += 1;
+      entry.impactDays += days;
+      totalImpactDays += days;
+    }
+
+    byCause.set(delay.causeType, entry);
+  }
+
+  const causes = [...byCause.values()].sort((a, b) => b.count - a.count || b.impactDays - a.impactDays || a.label.localeCompare(b.label));
+
+  return { counted, totalImpactDays, causes };
+}

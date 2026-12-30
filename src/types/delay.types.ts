@@ -57,6 +57,17 @@ export type DelayListItem = MyDelayReportItem & {
   taskId: string;
   confirmedLinkCount: number;
   suggestedLinkCount: number;
+  /* Project-finish change recorded when the PM confirmed the delay. */
+  confirmedImpactDays: number | null;
+};
+
+/* Readiness → Delay suggestion for the Project Manager. */
+export type DelayReportSuggestion = {
+  taskId: string;
+  taskName: string;
+  plannedStart: string;
+  /* Readiness summary: the record that blocks the task. */
+  summary: string;
 };
 
 export type LinkableRecord = {

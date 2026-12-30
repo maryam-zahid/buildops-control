@@ -442,4 +442,38 @@ test("TC-139 SRS 6.9 permissions: PM reports, supervisor reports on any project 
   assert.equal((await prisma.delayCauseLink.findUniqueOrThrow({ where: { id: suggested.id } })).status, "CONFIRMED");
 });
 
+test("TC-140 readiness → delay: blocked tasks past planned start are suggested to the PM until a delay is open", async () => {
+  as(pm);
+  const gate = await prisma.task.findFirstOrThrow({ where: { projectId: pid, name: "Main gate" } });
+  const yesterday = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 1));
+  await prisma.task.update({ where: { id: gate.id }, data: { plannedStart: yesterday } });
+
+  const before = await svc.getDelayReportSuggestions(pid);
+  const item = before.find((s) => s.taskId === gate.id);
+  assert.ok(item, "blocked task past its planned start is suggested");
+  assert.match(item!.summary, /Boundary wall/);
+  // Tasks with an open delay are not suggested again.
+  const open = await prisma.delayReport.findMany({ where: { projectId: pid, status: { in: ["REPORTED", "CONFIRMED"] } }, select: { taskId: true } });
+  for (const delay of open) assert.ok(!before.some((s) => s.taskId === delay.taskId));
+
+  // The report form offers the readiness cause for that task (pre-filled on the page).
+  const option = (await svc.getDelayReportOptions(pid)).tasks.find((t) => t.id === gate.id);
+  const suggestion = option?.suggestions.find((s) => s.key.startsWith("TASK:"));
+  assert.equal(suggestion?.causeType, "INCOMPLETE_PREDECESSOR");
+  await svc.reportDelay({ taskId: gate.id, causeType: suggestion!.causeType, description: "Gate waits for the boundary wall", estimatedDays: "2", siteIssueId: "", suggestionKeys: option!.suggestions.map((s) => s.key) });
+  assert.ok(!(await svc.getDelayReportSuggestions(pid)).some((s) => s.taskId === gate.id));
+
+  as(sup);
+  await assert.rejects(svc.getDelayReportSuggestions(pid)); // Project Manager only
+});
+
+test("TC-141 delay summary data: list items carry the impact recorded at confirmation", async () => {
+  as(pm);
+  const delays = await svc.getProjectDelays(pid);
+  const confirmed = delays.filter((d) => d.status === "CONFIRMED" || d.status === "RESOLVED");
+  assert.ok(confirmed.length > 0);
+  for (const delay of confirmed) assert.equal(typeof delay.confirmedImpactDays, "number");
+  for (const delay of delays.filter((d) => d.status === "REPORTED")) assert.equal(delay.confirmedImpactDays, null);
+});
+
 test.after(async () => { await prisma.$disconnect(); });
