@@ -128,4 +128,15 @@ test("TC-118 access: worker cannot open the board but sees badges for own tasks 
   assert.equal((await svc.getTaskReadiness(pid, ids.pour))?.taskId, ids.pour);
 });
 
+test("TC-119 list badges carry status and the first reason for every unfinished task", async () => {
+  as(pm);
+  const badges = await svc.getTaskListReadiness(pid);
+  assert.deepEqual(Object.keys(badges).sort(), [ids.pour, ids.walls, ids.tank].sort());
+  assert.equal(badges[ids.walls].status, "BLOCKED");
+  assert.match(badges[ids.walls].summary, /Foundation pour/);
+  as(worker);
+  const own = await svc.getMyTaskReadinessBadges();
+  assert.equal(own[ids.tank], undefined);
+});
+
 test.after(async () => { await prisma.$disconnect(); });

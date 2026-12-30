@@ -4,7 +4,7 @@ import { readinessColors, readinessLabels } from "@/demo/readiness";
 
 import type { ReadinessStatus } from "@/lib/project-rules";
 
-/* Readiness status with an optional DEMO tag, for live task screens. */
+/* Readiness status with an optional DEMO tag (demo screens pass the default). */
 
 const dots: Record<ReadinessStatus, string> = { READY: "bg-success", AT_RISK: "bg-warning", BLOCKED: "bg-danger" };
 

@@ -1,16 +1,26 @@
 import ReadinessBadge from "@/components/readiness/readiness-badge";
 
-import { sampleReadinessForLiveTask } from "@/demo/readiness";
+import type { ReadinessStatus } from "@/lib/readiness-engine";
 
-/* Readiness next to a live task (P5, S2, W1, P6), marked DEMO until
-   the readiness checks (M8) read real stock, drawings and RFIs. */
+/* Readiness badge next to a live task (task list, My Tasks, Supervised
+   Tasks), calculated by the live readiness engine (Module 8). */
 
-export default function LiveTaskReadiness({ taskId, name, status }: { taskId: string; name: string; status: string }) {
+export type ReadinessBadgeData = { status: ReadinessStatus; summary: string };
+
+export default function LiveTaskReadiness({
+  status,
+  readiness,
+}: {
+  status: string;
+  readiness?: ReadinessBadgeData | null;
+}) {
   if (status === "COMPLETED") {
     return <span className="text-sm text-muted">Done</span>;
   }
 
-  const sample = sampleReadinessForLiveTask(taskId, name);
+  if (!readiness) {
+    return <span className="text-sm text-muted">Not checked</span>;
+  }
 
-  return <ReadinessBadge status={sample.status} reason={`Sample readiness: ${sample.reason}`} />;
+  return <ReadinessBadge status={readiness.status} reason={readiness.summary} demo={false} />;
 }

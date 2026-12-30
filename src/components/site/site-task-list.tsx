@@ -2,7 +2,7 @@ import { LinkButton } from "@/components/ui/button";
 import Card from "@/components/ui/card";
 import ProgressBar from "@/components/ui/progress-bar";
 import StatusText from "@/components/ui/status-text";
-import LiveTaskReadiness from "@/components/readiness/live-task-readiness";
+import LiveTaskReadiness, { type ReadinessBadgeData } from "@/components/readiness/live-task-readiness";
 
 import {
   formatDate,
@@ -21,9 +21,11 @@ import type { WorkerTaskItem } from "@/types/progress.types";
 type SiteTaskListProps = {
   tasks: (WorkerTaskItem & { activeWorkers?: number })[];
   action: (task: WorkerTaskItem) => { href: string; label: string } | null;
+  /* Live readiness per task id (Module 8). */
+  readiness?: Record<string, ReadinessBadgeData>;
 };
 
-export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
+export default function SiteTaskList({ tasks, action, readiness = {} }: SiteTaskListProps) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:hidden">
@@ -67,7 +69,7 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                 <div className="col-span-2">
                   <dt className="app-description">Readiness</dt>
                   <dd>
-                    <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                    <LiveTaskReadiness status={task.status} readiness={readiness[task.id]} />
                   </dd>
                 </div>
               </dl>
@@ -133,7 +135,7 @@ export default function SiteTaskList({ tasks, action }: SiteTaskListProps) {
                     </td>
                     <td className="p-3 tabular-nums">{formatPercent(task.progressPercent)}</td>
                     <td className="p-3">
-                      <LiveTaskReadiness taskId={task.id} name={task.name} status={task.status} />
+                      <LiveTaskReadiness status={task.status} readiness={readiness[task.id]} />
                     </td>
                     {task.activeWorkers !== undefined && (
                       <td className="p-3 tabular-nums">{task.activeWorkers}</td>

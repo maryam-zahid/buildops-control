@@ -191,3 +191,25 @@ export async function getMyTaskReadiness(): Promise<Record<string, TaskReadiness
 
   return result;
 }
+
+/* Task list badges for everyone who can see the project's tasks. */
+
+export type ReadinessBadgeMap = Record<string, { status: "READY" | "AT_RISK" | "BLOCKED"; summary: string }>;
+
+function toBadges(rows: readonly TaskReadinessRow[]): ReadinessBadgeMap {
+  return Object.fromEntries(
+    rows.map((row) => [row.taskId, { status: row.readiness.status, summary: row.readiness.summary }])
+  );
+}
+
+export async function getTaskListReadiness(projectId: string): Promise<ReadinessBadgeMap> {
+  await requireProjectAccess(projectId, Permission.TASK_VIEW);
+
+  const { rows } = await computeProjectReadiness(projectId);
+
+  return toBadges(rows);
+}
+
+export async function getMyTaskReadinessBadges(): Promise<ReadinessBadgeMap> {
+  return toBadges(Object.values(await getMyTaskReadiness()));
+}

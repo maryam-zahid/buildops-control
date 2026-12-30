@@ -6,6 +6,7 @@ import { getEffectivePermissions } from "@/lib/permission-resolver";
 import { Permission } from "@/constants/permissions";
 import { getProjectById } from "@/services/projects.service";
 import { getProjectProgress } from "@/services/progress.service";
+import { getProjectReadiness } from "@/services/readiness.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -38,9 +39,10 @@ async function ProjectContent({ params }: ProjectPageProps) {
 
   const can = (permission: Permission) => permissions.includes(permission);
 
-  const [project, progress] = await Promise.all([
+  const [project, progress, readiness] = await Promise.all([
     getProjectById(projectId),
     can(Permission.PROGRESS_VIEW) ? getProjectProgress(projectId) : null,
+    can(Permission.READINESS_VIEW) ? getProjectReadiness(projectId) : null,
   ]);
 
   if (!project) {
@@ -98,12 +100,19 @@ async function ProjectContent({ params }: ProjectPageProps) {
               value: progress.taskCounts.total,
               description: `${progress.taskCounts.completed} completed, ${progress.taskCounts.inProgress} in progress${progress.taskCounts.awaitingInspection ? `, ${progress.taskCounts.awaitingInspection} awaiting inspection` : ""}`,
             },
-            {
-              label: "Critical Tasks",
-              value: progress.taskCounts.critical,
-              description: "Tasks on the critical path",
-              tone: "danger",
-            },
+            readiness
+              ? {
+                  label: "Readiness (14 days)",
+                  value: `${readiness.counts.blocked} blocked`,
+                  description: `${readiness.counts.atRisk} at risk, ${readiness.counts.ready} ready · see Task Readiness`,
+                  tone: readiness.counts.blocked > 0 ? ("danger" as const) : ("success" as const),
+                }
+              : {
+                  label: "Critical Tasks",
+                  value: progress.taskCounts.critical,
+                  description: "Tasks on the critical path",
+                  tone: "danger" as const,
+                },
           ]}
         />
       )}

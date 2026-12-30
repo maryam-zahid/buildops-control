@@ -5,6 +5,7 @@ import { Role } from "@/generated/prisma/enums";
 import { requirePagePermission } from "@/lib/permissions";
 import { Permission } from "@/constants/permissions";
 import { getMyTasks } from "@/services/progress-reports.service";
+import { getMyTaskReadinessBadges } from "@/services/readiness.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -29,7 +30,7 @@ async function MyTasksContent() {
     );
   }
 
-  const tasks = await getMyTasks();
+  const [tasks, readiness] = await Promise.all([getMyTasks(), getMyTaskReadinessBadges()]);
 
   const open = tasks.filter((task) => task.status !== "COMPLETED");
 
@@ -66,6 +67,7 @@ async function MyTasksContent() {
       ) : (
         <SiteTaskList
           tasks={tasks}
+          readiness={readiness}
           action={(task) =>
             task.status === "COMPLETED" || task.status === "AWAITING_INSPECTION"
               ? null

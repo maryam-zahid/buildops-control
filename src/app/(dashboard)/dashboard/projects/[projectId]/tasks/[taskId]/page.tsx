@@ -9,6 +9,7 @@ import {
   getTaskManagementOptions,
 } from "@/services/tasks.service";
 import { getHoldPointPanel } from "@/services/inspections.service";
+import { getTaskReadiness } from "@/services/readiness.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -22,6 +23,8 @@ import TaskTeamManager from "@/components/tasks/task-team-manager";
 import PhotoGallery from "@/components/site/photo-gallery";
 import TaskTabs from "@/components/tasks/task-tabs";
 import HoldPointPanel from "@/components/tasks/hold-point-panel";
+import ReadinessBadge from "@/components/readiness/readiness-badge";
+import ReadinessChecks from "@/components/readiness/readiness-checks";
 import TaskDemoPanel, { type TaskDemoKind } from "@/components/readiness/task-demo-panels";
 import { todayInPakistan } from "@/lib/dates";
 
@@ -43,7 +46,6 @@ const demoTabs: { key: TaskDemoKind; label: string }[] = [
   { key: "equipment", label: "Equipment" },
   { key: "drawing", label: "Drawing" },
   { key: "quality", label: "Quality" },
-  { key: "readiness", label: "Readiness" },
 ];
 
 type TaskPageProps = {
@@ -55,11 +57,12 @@ async function TaskContent({ params }: TaskPageProps) {
 
   const user = await requirePageProjectAccess(projectId, Permission.TASK_VIEW);
 
-  const [task, options, permissions, holdPoint] = await Promise.all([
+  const [task, options, permissions, holdPoint, readiness] = await Promise.all([
     getTaskDetails(projectId, taskId),
     getTaskManagementOptions(projectId, taskId),
     getEffectivePermissions(user.role),
     getHoldPointPanel(projectId, taskId),
+    getTaskReadiness(projectId, taskId),
   ]);
 
   if (!task) {
@@ -257,6 +260,32 @@ async function TaskContent({ params }: TaskPageProps) {
               </li>
             ))}
           </ul>
+        )}
+      </Card>
+            ),
+          },
+          {
+            key: "readiness",
+            label: "Readiness",
+            content: (
+      <Card className="space-y-4">
+        <CardHeader
+          title="Task Readiness"
+          description="Live checks before work starts. Every blocker shows the record that causes it."
+          actions={readiness ? <ReadinessBadge status={readiness.readiness.status} demo={false} /> : undefined}
+        />
+        {readiness ? (
+          <>
+            <p className="break-words text-sm">{readiness.readiness.summary}</p>
+            <ReadinessChecks
+              projectId={projectId}
+              taskId={taskId}
+              result={readiness.readiness}
+              linkable={user.role !== Role.WORKER}
+            />
+          </>
+        ) : (
+          <p className="text-sm text-muted">This task is completed, so readiness is no longer checked.</p>
         )}
       </Card>
             ),
