@@ -302,3 +302,48 @@ Set up: task A "Footing steel" with **Hold-point inspection: Required**, task B 
 - [ ] `npm test` passes 71 tests.
 - [ ] `npm run test:integration` against a database whose name ends with `_test` (migrations applied) passes 12 scenarios; against any other database it refuses to run.
 - [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.
+
+---
+
+## Part L — Readiness and Delay Traceability (feature/readiness-delay-traceability)
+
+Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds `20261230150000_add_delay_reports`,
+`20261230160000_add_delay_review`, `20261230170000_add_delay_impact`).
+
+Set up (same as the integration test): one Active project with phase "Foundation" and tasks
+**Footing steel** (2 days, hold point) → **Foundation pour** (1 day) → **Plinth walls** (4 days), plus a standalone
+**Water tank** (3 days, drawing reference P-01). One supervisor on all four; worker W on steel, pour and walls only;
+a second worker W2 on no task. Plan approved.
+
+"Automated" names the integration scenario in `tests/integration/readiness-delay-flow.test.mts` that checks the
+same rule through the services and PostgreSQL. **Manual status** is the browser result; every row is still
+**Pending** because the browser tests have not been run yet.
+
+| TC | Scenario | Steps | Expected result | Automated | Manual status |
+|---|---|---|---|---|---|
+| TC-114 | Blocker names the responsible record | PM → Task Readiness | Foundation pour is **Blocked**: "Footing steel (0% verified)"; the evidence chip opens Footing steel. Footing steel is At risk with "planned start was … days ago" | TC-114 | Pending |
+| TC-115 | Missing workers and demo-module checks | Expand Water tank | Assignment **At risk** (no workers); Materials, Drawing (P-01) and RFI show **Not evaluated** and do not change the status | TC-115 | Pending |
+| TC-116 | Open site issue is a warning | W reports a Material shortage issue on Plinth walls; PM reloads the board | Plinth walls shows the issue code under Warnings; the chip opens the issue on Site Reports | TC-116 | Pending |
+| TC-117 | Readiness follows verification and inspection | Verify steel to 100% → FAIL inspection → PASS | Pour: blocked "waiting for hold-point inspection" → blocked "inspection failed" (steel shows Inspection Blocked) → predecessors Pass; steel leaves the board when completed | TC-117 | Pending |
+| TC-118 | Access to readiness | W opens `/projects/[id]/readiness`; W and W2 open My Tasks | W gets Access Denied for the board; W's My Tasks shows live badges for pour and walls; W2 sees none | TC-118 | Pending |
+| TC-119 | Badges in lists | PM opens Tasks; supervisor opens Supervised Tasks | Badge per unfinished task (no DEMO tag), first reason on hover; completed tasks show "Done" | TC-119 | Pending |
+| TC-120 | Worker reports a delay with suggested causes | W → Issue and Delay Reports → Report a Delay → task Plinth walls | Suggestions list Foundation pour (incomplete predecessor) and the open issue (material shortage), both ticked; save shows "DL-0001 reported with 2 linked records" | TC-120 | Pending |
+| TC-121 | Invalid input refused | Submit with 0 days, then with an issue from another task (edit the HTML) | Field errors; "Select an open issue on the same task"; forged cause keys → "no longer valid" | TC-121 | Pending |
+| TC-122 | Who can report | W2 opens the page; PM tries the action; supervisor reports on Water tank | W2 has no tasks in the list; PM is refused; supervisor saves DL-0002 | TC-122 | Pending |
+| TC-123 | Site delay lists | W and supervisor open Issue and Delay Reports | W sees only DL-0001; supervisor sees DL-0001 and DL-0002 | TC-123 | Pending |
+| TC-124 | Only the PM reviews | Supervisor opens DL-0001 | Page is read-only: no Confirm / Remove / Link / Decision forms; "Waiting for the Project Manager's review"; W cannot open the page | TC-124 | Pending |
+| TC-125 | Confirm, remove with note, add a link | PM: confirm the issue link; remove the pour link without and then with a note; link Footing steel as Failed inspection; try the same record again | Confirm Delay is disabled until one cause is confirmed; removal needs a note and stays visible as Removed; duplicate link refused; the delayed task itself is not offered | TC-125 | Pending |
+| TC-126 | Evidence changes | Supervisor resolves the linked site issue; PM reloads DL-0001 | Issue link shows "Changed since linked — Status: OPEN → RESOLVED"; unchanged links say "No change since linked" | TC-126 | Pending |
+| TC-127 | Confirm, corrective action, resolve | PM confirms DL-0001, saves action (owner, due date), tries to remove the last confirmed cause, resolves | Decision line shows who and when; last confirmed cause cannot be removed; resolve needs a note; after Resolved, forms disappear; audit log has every step | TC-127 | Pending |
+| TC-128 | Dismiss and register | PM dismisses DL-0002 without a note, then with one | Note required; register counts Waiting / Confirmed / Resolved / Dismissed correctly | TC-128 | Pending |
+| TC-129 | Impact after float | Supervisor reports a 3-day Weather delay on Water tank; W reports a 2-day delay on Foundation pour; PM opens each | Tank: float 4, absorbed 3, "No change" to the project. Pour (critical): +2 days, Plinth walls "starts 2 days later"; the chain shows it on the right | TC-129 | Pending |
+| TC-130 | Confirmation records the impact; client summary | PM links the pour team and confirms; client opens Progress | Impact panel shows "Recorded when confirmed: float 0, project +2 days, 1 successor moved"; client sees DL-0001 and the pour delay with cause and project days, without links or owners | TC-130 | Pending |
+| TC-131 | Impact follows plan changes | PM removes the pour → walls dependency; reopens the pour delay | Current impact drops (no following tasks); recorded figures stay as confirmed | TC-131 | Pending |
+| TC-132 | Readiness board usability | Board: status filter, "All unfinished tasks", Reset, expand checks; open each evidence chip type | Counts and result text match the filter; chips open the task, the issue (scrolled into view) or the inspection panel | — (manual only) | Pending |
+| TC-133 | Delay screens layout and roles | 390 px and 900 px widths: Report a Delay form, register, Delay Chain; admin opens a delay | Forms stack and stay usable; chain scrolls horizontally; legal note visible; admin can read but has no review forms | — (manual only) | Pending |
+| TC-134 | Regression | Re-run Part K (K1–K7) and the demo readiness section on E1 | Plan approval, status rules, forecast, site issues, daily report and hold-point flows behave as before; the demo board still updates from demo screens | Part K automated checks + `hold-point-flow` scenarios | Pending |
+
+### L-Automated checks
+- [ ] `npm test` passes 95 tests.
+- [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 31 scenarios.
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.
