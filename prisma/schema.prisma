@@ -57,6 +57,8 @@ model User {
   reportedSiteIssues   SiteIssue[]         @relation("SiteIssueReporter")
   resolvedSiteIssues   SiteIssue[]         @relation("SiteIssueResolver")
   inspections          Inspection[]        @relation("InspectionInspector")
+  reportedDelays       DelayReport[]       @relation("DelayReporter")
+  addedDelayLinks      DelayCauseLink[]    @relation("DelayLinkAddedBy")
 
   // Indexes
   @@index([role])
@@ -154,6 +156,7 @@ model Project {
   dailyReports DailySiteReport[]
   siteIssues   SiteIssue[]
   inspections  Inspection[]
+  delays       DelayReport[]
 
   @@index([status])
   @@index([clientId])
@@ -281,6 +284,7 @@ model Task {
   reports      ProgressReport[]
   siteIssues   SiteIssue[]
   inspections  Inspection[]
+  delays       DelayReport[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -440,6 +444,7 @@ model SiteIssue {
   task       Task?   @relation(fields: [taskId], references: [id], onDelete: Restrict)
   reportedBy User    @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
   resolvedBy User?   @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+  delays     DelayReport[]
 
   @@unique([projectId, code])
   @@index([taskId])
@@ -494,4 +499,102 @@ model Inspection {
   @@index([taskId])
   @@index([inspectorId])
   @@map("inspections")
+}
+
+// ==========================================
+// MODULE 9: DELAY TRACEABILITY
+// A delay report belongs to one task. Cause links point at the records
+// that may explain it (task, site issue, inspection, assignment) with a
+// snapshot of that record when it was linked. No field decides legal
+// fault: links show the record and its owner only. Reports are never
+// deleted; they are dismissed or resolved.
+// ==========================================
+
+enum DelayCauseType {
+  MATERIAL_SHORTAGE
+  LATE_PURCHASE_ORDER
+  LATE_APPROVAL
+  INCOMPLETE_PREDECESSOR
+  UNAPPROVED_DRAWING
+  FAILED_INSPECTION
+  INSUFFICIENT_WORKFORCE
+  UNANSWERED_RFI
+  EQUIPMENT_BREAKDOWN
+  WEATHER
+  OTHER
+}
+
+enum DelayStatus {
+  REPORTED
+  CONFIRMED
+  DISMISSED
+  RESOLVED
+}
+
+enum DelayRecordType {
+  TASK
+  SITE_ISSUE
+  INSPECTION
+  ASSIGNMENT
+}
+
+enum DelayLinkStatus {
+  SUGGESTED
+  CONFIRMED
+  REMOVED
+}
+
+model DelayReport {
+  id            String         @id @default(cuid())
+  projectId     String
+  code          String
+  taskId        String
+  reportedById  String
+  causeType     DelayCauseType
+  description   String
+  estimatedDays Int
+  status        DelayStatus    @default(REPORTED)
+  siteIssueId   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task       Task             @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  reportedBy User             @relation("DelayReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  siteIssue  SiteIssue?       @relation(fields: [siteIssueId], references: [id], onDelete: Restrict)
+  links      DelayCauseLink[]
+
+  @@unique([projectId, code])
+  @@index([taskId])
+  @@index([status])
+  @@index([reportedById])
+  @@map("delay_reports")
+}
+
+model DelayCauseLink {
+  id         String          @id @default(cuid())
+  delayId    String
+  causeType  DelayCauseType
+  recordType DelayRecordType
+  recordId   String
+  label      String
+  detail     String
+  // Owner of the record (e.g. "Supervisor: Usman"), never a fault label.
+  ownerLabel String?
+  status     DelayLinkStatus @default(SUGGESTED)
+  // True when the system suggested the link from readiness results.
+  suggested  Boolean         @default(true)
+  // State of the record when it was linked, to show later changes.
+  evidenceSnapshot Json
+  addedById  String
+
+  createdAt DateTime @default(now())
+
+  delay   DelayReport @relation(fields: [delayId], references: [id], onDelete: Restrict)
+  addedBy User        @relation("DelayLinkAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+
+  @@unique([delayId, recordType, recordId])
+  @@index([delayId])
+  @@map("delay_cause_links")
 }

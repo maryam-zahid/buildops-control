@@ -14,6 +14,7 @@ const svc = {
   ...(await import("@/services/schedule.service")),
   ...(await import("@/services/site-issues.service")),
   ...(await import("@/services/readiness.service")),
+  ...(await import("@/services/delays.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -137,6 +138,60 @@ test("TC-119 list badges carry status and the first reason for every unfinished 
   as(worker);
   const own = await svc.getMyTaskReadinessBadges();
   assert.equal(own[ids.tank], undefined);
+});
+
+const delayIds: Record<string, string> = {};
+
+test("TC-120 worker reports a delay; readiness causes are offered and saved as suggested links", async () => {
+  as(worker);
+  const options = await svc.getDelayReportOptions();
+  const walls = options.tasks.find((t) => t.id === ids.walls);
+  assert.ok(walls);
+  const keys = walls.suggestions.map((s) => s.key);
+  assert.ok(keys.includes(`TASK:${ids.pour}`));
+  const issue = walls.openIssues[0];
+  assert.ok(issue);
+  assert.ok(keys.includes(`SITE_ISSUE:${issue.id}`));
+  assert.equal(walls.suggestions.find((s) => s.recordType === "SITE_ISSUE")?.causeType, "MATERIAL_SHORTAGE");
+
+  const result = await svc.reportDelay({ taskId: ids.walls, causeType: "MATERIAL_SHORTAGE", description: "Bricks not delivered, masons idle", estimatedDays: "3", siteIssueId: issue.id, suggestionKeys: [`TASK:${ids.pour}`] });
+  assert.equal(result.code, "DL-0001");
+  assert.equal(result.linkCount, 2); // ticked predecessor + the related site issue
+  delayIds.walls = result.id;
+
+  const links = await prisma.delayCauseLink.findMany({ where: { delayId: result.id }, orderBy: { recordType: "asc" } });
+  assert.deepEqual(links.map((l) => [l.recordType, l.status, l.suggested]), [["TASK", "SUGGESTED", true], ["SITE_ISSUE", "SUGGESTED", true]]);
+  const taskLink = links.find((l) => l.recordType === "TASK");
+  assert.deepEqual(taskLink?.evidenceSnapshot, { status: "NOT_STARTED", progressPercent: 0 });
+  assert.equal(taskLink?.ownerLabel, "Task supervisor: sup T");
+  assert.equal(await prisma.auditLog.count({ where: { action: "DELAY_REPORTED" } }), 1);
+});
+
+test("TC-121 forged or stale cause keys and foreign issues are refused", async () => {
+  as(worker);
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "2", siteIssueId: "", suggestionKeys: ["TASK:forged"] }), /no longer valid/);
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "0", siteIssueId: "", suggestionKeys: [] }));
+  const other = await prisma.siteIssue.create({ data: { projectId: pid, code: "ISS-9999", taskId: ids.tank, type: "OTHER", description: "Other task issue", reportedById: sup.id } });
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Something else happened", estimatedDays: "2", siteIssueId: other.id, suggestionKeys: [] }), /open issue on the same task/);
+});
+
+test("TC-122 only assigned workers and the task supervisor can report; others cannot", async () => {
+  as(worker2);
+  assert.deepEqual((await svc.getDelayReportOptions()).tasks, []);
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Not my task at all", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }), /your own unfinished tasks/);
+  as(pm);
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "PM tries to report", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }));
+  as(sup);
+  const tank = await svc.reportDelay({ taskId: ids.tank, causeType: "INSUFFICIENT_WORKFORCE", description: "No plumber available this week", estimatedDays: "2", siteIssueId: "", suggestionKeys: [`ASSIGNMENT:${ids.tank}`] });
+  assert.equal(tank.code, "DL-0002");
+  delayIds.tank = tank.id;
+});
+
+test("TC-123 site lists: worker sees own delays, supervisor sees delays on supervised tasks", async () => {
+  as(worker);
+  assert.deepEqual((await svc.getMyDelayReports()).map((d) => d.code), ["DL-0001"]);
+  as(sup);
+  assert.deepEqual((await svc.getMyDelayReports()).map((d) => d.code).sort(), ["DL-0001", "DL-0002"]);
 });
 
 test.after(async () => { await prisma.$disconnect(); });

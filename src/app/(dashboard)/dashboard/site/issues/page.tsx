@@ -7,16 +7,18 @@ import { Permission } from "@/constants/permissions";
 import { getMyTasks } from "@/services/progress-reports.service";
 import { getSupervisedTasks } from "@/services/verification.service";
 import { getMySiteIssues } from "@/services/site-issues.service";
+import { getDelayReportOptions, getMyDelayReports } from "@/services/delays.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
 import IssueReports from "@/components/site/issue-reports";
 import RoleNotice from "@/components/site/role-notice";
+import { DelayReportForm, MyDelayReports } from "@/components/delays/delay-report-form";
 
 import type { IssueTaskOption } from "@/types/site-issue.types";
 
-/* S5 (Site Supervisor) and W4 (Worker): site issue reports (LIVE).
+/* S5 (Site Supervisor) and W4 (Worker): site issue and delay reports (LIVE).
    Issues are saved in the SiteIssue table; the PM sees them on the
    project's Site Reports page. */
 
@@ -39,6 +41,8 @@ async function IssueReportsContent() {
   }
 
   const issuesPromise = getMySiteIssues();
+  const delayOptionsPromise = getDelayReportOptions();
+  const delaysPromise = getMyDelayReports();
 
   const tasks: IssueTaskOption[] = isSupervisor
     ? (await getSupervisedTasks()).map((task) => ({
@@ -55,7 +59,7 @@ async function IssueReportsContent() {
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
-        title="Issue Reports"
+        title="Issue and Delay Reports"
         description={
           isSupervisor
             ? "Report delays, equipment breakdowns and shortages on the tasks you supervise, and resolve them when fixed."
@@ -68,6 +72,9 @@ async function IssueReportsContent() {
         tasks={tasks}
         listTitle={isSupervisor ? "Issues on Your Tasks" : "My Reported Issues"}
       />
+
+      <DelayReportForm tasks={(await delayOptionsPromise).tasks} />
+      <MyDelayReports delays={await delaysPromise} />
     </div>
   );
 }
