@@ -191,33 +191,29 @@ export function checkPredecessors(input: ReadinessInput): CheckResult {
   };
 }
 
-/* ---------- Check 3: assignment ---------- */
+/* ---------- Check 3: assignment ----------
+   SRS 6.8 condition 3: "Site Supervisor ya workforce assigned".
+   The SRS adopts option (a): either one is enough. */
 
 export function checkAssignment(input: ReadinessInput): CheckResult {
   const { supervisorName, activeWorkerCount } = input.task;
-  const base = { key: "ASSIGNMENT" as const, label: "Supervisor and workers assigned" };
-  const evidence: Evidence[] = [
-    {
-      kind: "ASSIGNMENT",
-      id: input.task.id,
-      label: "Task team",
-      detail: `${supervisorName ? `Supervisor ${supervisorName}` : "No supervisor"}, ${plural(activeWorkerCount, "worker")}`,
-    },
-  ];
+  const base = { key: "ASSIGNMENT" as const, label: "Supervisor or workforce assigned" };
 
   if (!supervisorName && activeWorkerCount === 0) {
-    return { ...base, state: "BLOCKED", detail: "Nobody is assigned: no site supervisor and no workers.", evidence };
+    return {
+      ...base,
+      state: "BLOCKED",
+      detail: "Nobody is assigned: no site supervisor and no workers.",
+      evidence: [{ kind: "ASSIGNMENT", id: input.task.id, label: "Task team", detail: "No supervisor, 0 workers" }],
+    };
   }
 
-  if (!supervisorName) {
-    return { ...base, state: "RISK", detail: "Workers are assigned, but there is no site supervisor to verify their progress.", evidence };
-  }
+  const team = [
+    supervisorName ? `Supervisor ${supervisorName}` : "no supervisor",
+    plural(activeWorkerCount, "worker"),
+  ].join(", ");
 
-  if (activeWorkerCount === 0) {
-    return { ...base, state: "RISK", detail: `Supervisor ${supervisorName} is assigned, but no workers yet.`, evidence };
-  }
-
-  return { ...base, state: "OK", detail: `Supervisor ${supervisorName} and ${plural(activeWorkerCount, "worker")} assigned.`, evidence: [] };
+  return { ...base, state: "OK", detail: `Assigned: ${team}.`, evidence: [] };
 }
 
 /* ---------- Check 5: inspection (hold point) ---------- */
@@ -404,8 +400,10 @@ export function evaluateTaskReadiness(input: ReadinessInput): ReadinessResult {
   };
 }
 
-/* Look-ahead: tasks that should be checked now (SRS: not started and
-   starting within N days; started tasks are always shown). */
+/* Look-ahead (SRS 6.8 section 7): tasks that are not started and whose
+   planned start is within the next N days (overdue starts included).
+   Started tasks are outside the window; the board can still list them
+   under "All unfinished tasks", and Task Details always shows readiness. */
 
 export const READINESS_LOOK_AHEAD_DAYS = 14;
 
@@ -415,12 +413,8 @@ export function isInLookAhead(
   todayOffset: number,
   lookAheadDays = READINESS_LOOK_AHEAD_DAYS
 ): boolean {
-  if (status === "COMPLETED") {
-    return false;
-  }
-
   if (status !== "NOT_STARTED") {
-    return true;
+    return false;
   }
 
   return plannedStart === null || plannedStart <= todayOffset + lookAheadDays;

@@ -54,7 +54,7 @@ async function ReadinessContent({ params }: Props) {
           {
             label: "Checked",
             value: readiness.counts.inWindow,
-            description: `Within 14 days · ${readiness.counts.notEvaluatedChecks} checks not evaluated`,
+            description: `Not started, starting within 14 days · ${readiness.counts.notEvaluatedChecks} checks not evaluated`,
           },
         ]}
       />

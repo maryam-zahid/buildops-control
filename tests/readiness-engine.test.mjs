@@ -65,7 +65,7 @@ test("blocked and at-risk keep their status and also show the unevaluated count"
   assert.match(blocked.summary, /^1 predecessor not completed/);
   assert.equal(blocked.fullyReady, false);
 
-  const risk = evaluateTaskReadiness(input({ activeWorkerCount: 0, drawingReference: "A-01" }));
+  const risk = evaluateTaskReadiness(input({ drawingReference: "A-01" }, { openIssues: [{ id: "s1", code: "ISS-0001", type: "OTHER", description: "x", estimatedDelayDays: null }] }));
   assert.equal(risk.label, "At risk · 3 not evaluated");
 });
 
@@ -99,12 +99,15 @@ test("predecessor at 100% awaiting or failing its hold-point inspection still bl
   assert.match(check(failed, "PREDECESSORS").detail, /inspection failed/);
 });
 
-test("assignment: nobody blocks; one side missing is a risk", () => {
-  assert.equal(check(evaluateTaskReadiness(input({ supervisorName: null, activeWorkerCount: 0 })), "ASSIGNMENT").state, "BLOCKED");
+test("assignment (SRS 6.8 option a): nobody blocks; a supervisor or workers is enough", () => {
+  const nobody = evaluateTaskReadiness(input({ supervisorName: null, activeWorkerCount: 0 }));
+  assert.equal(check(nobody, "ASSIGNMENT").state, "BLOCKED");
+  assert.equal(check(nobody, "ASSIGNMENT").evidence[0].kind, "ASSIGNMENT");
   const noWorkers = evaluateTaskReadiness(input({ activeWorkerCount: 0 }));
-  assert.equal(check(noWorkers, "ASSIGNMENT").state, "RISK");
-  assert.equal(noWorkers.status, "AT_RISK");
-  assert.equal(check(evaluateTaskReadiness(input({ supervisorName: null })), "ASSIGNMENT").state, "RISK");
+  assert.equal(check(noWorkers, "ASSIGNMENT").state, "OK");
+  assert.equal(check(noWorkers, "ASSIGNMENT").detail, "Assigned: Supervisor Usman, 0 workers.");
+  assert.equal(noWorkers.status, "READY");
+  assert.equal(check(evaluateTaskReadiness(input({ supervisorName: null })), "ASSIGNMENT").state, "OK");
 });
 
 test("a failed hold-point inspection on the task itself blocks", () => {
@@ -141,9 +144,11 @@ test("combineStatus (calculation unchanged): blocked beats risk beats ready", ()
   assert.equal(combineStatus([c("OK")], [{ key: "SITE_ISSUE", detail: "", evidence: [] }]), "AT_RISK");
 });
 
-test("look-ahead window: started tasks always, not-started within 14 days, completed never", () => {
+test("look-ahead window (SRS 6.8): only not-started tasks starting within 14 days, overdue included", () => {
   assert.equal(READINESS_LOOK_AHEAD_DAYS, 14);
-  assert.equal(isInLookAhead("IN_PROGRESS", 100, 0), true);
+  assert.equal(isInLookAhead("IN_PROGRESS", 0, 0), false);
+  assert.equal(isInLookAhead("AWAITING_INSPECTION", 0, 0), false);
+  assert.equal(isInLookAhead("NOT_STARTED", -3, 0), true);
   assert.equal(isInLookAhead("NOT_STARTED", 14, 0), true);
   assert.equal(isInLookAhead("NOT_STARTED", 15, 0), false);
   assert.equal(isInLookAhead("NOT_STARTED", null, 0), true);

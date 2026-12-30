@@ -73,7 +73,7 @@ export default function LiveReadinessBoard({ projectId, rows }: { projectId: str
             onChange={(event) => setShowAll(event.target.value === "ALL")}
             className="app-input"
           >
-            <option value="WINDOW">Started or starting within {READINESS_LOOK_AHEAD_DAYS} days</option>
+            <option value="WINDOW">Not started, starting within {READINESS_LOOK_AHEAD_DAYS} days</option>
             <option value="ALL">All unfinished tasks</option>
           </select>
         </div>

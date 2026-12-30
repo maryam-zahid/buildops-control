@@ -81,9 +81,10 @@ test("TC-114 readiness explains blockers with the responsible record", async () 
   assert.ok(steel?.readiness.warnings.some((w) => w.key === "START_PASSED"));
 });
 
-test("TC-115 missing workers is a risk; demo-module checks are not evaluated", async () => {
+test("TC-115 a supervisor alone satisfies assignment (SRS option a); demo-module checks are not evaluated", async () => {
   const tank = await row(ids.tank);
-  assert.equal(check(tank, "ASSIGNMENT")?.state, "RISK");
+  assert.equal(check(tank, "ASSIGNMENT")?.state, "OK");
+  assert.equal(check(tank, "ASSIGNMENT")?.detail, "Assigned: Supervisor sup T, 0 workers.");
   assert.equal(check(tank, "MATERIALS")?.state, "NOT_EVALUATED");
   assert.equal(check(tank, "DRAWING")?.state, "NOT_EVALUATED");
   assert.equal(check(tank, "RFI")?.state, "NOT_EVALUATED");
@@ -182,7 +183,7 @@ test("TC-122 only assigned workers and the task supervisor can report; others ca
   as(pm);
   await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "PM tries to report", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }));
   as(sup);
-  const tank = await svc.reportDelay({ taskId: ids.tank, causeType: "INSUFFICIENT_WORKFORCE", description: "No plumber available this week", estimatedDays: "2", siteIssueId: "", suggestionKeys: [`ASSIGNMENT:${ids.tank}`] });
+  const tank = await svc.reportDelay({ taskId: ids.tank, causeType: "INSUFFICIENT_WORKFORCE", description: "No plumber available this week", estimatedDays: "2", siteIssueId: "", suggestionKeys: [] });
   assert.equal(tank.code, "DL-0002");
   delayIds.tank = tank.id;
 });
