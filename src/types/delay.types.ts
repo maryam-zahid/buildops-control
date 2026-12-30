@@ -87,6 +87,8 @@ export type DelayDetail = DelayListItem & {
   resolvedByName: string | null;
   resolvedAt: string | null;
   resolutionNote: string | null;
+  /* Photos attached by the reporter; served by /api/files/delay-photos/[id]. */
+  photos: { id: string; fileName: string }[];
   links: DelayLinkView[];
   canManage: boolean;
   /* Site supervisor (as a suggestion) or Project Manager (confirmed). */

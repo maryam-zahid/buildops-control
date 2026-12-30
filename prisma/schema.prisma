@@ -58,6 +58,7 @@ model User {
   resolvedSiteIssues   SiteIssue[]         @relation("SiteIssueResolver")
   inspections          Inspection[]        @relation("InspectionInspector")
   reportedDelays       DelayReport[]       @relation("DelayReporter")
+  uploadedDelayPhotos  DelayPhoto[]        @relation("DelayPhotoUploadedBy")
   addedDelayLinks      DelayCauseLink[]    @relation("DelayLinkAddedBy")
   reviewedDelayLinks   DelayCauseLink[]    @relation("DelayLinkReviewedBy")
   decidedDelays        DelayReport[]       @relation("DelayDecidedBy")
@@ -586,12 +587,34 @@ model DelayReport {
   resolvedBy User?            @relation("DelayResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
   siteIssue  SiteIssue?       @relation(fields: [siteIssueId], references: [id], onDelete: Restrict)
   links      DelayCauseLink[]
+  photos     DelayPhoto[]
 
   @@unique([projectId, code])
   @@index([taskId])
   @@index([status])
   @@index([reportedById])
   @@map("delay_reports")
+}
+
+// Optional photos attached when a delay is reported (SRS 6.9 workflow:
+// "... kitne din ka asar (andaza) 3, photo"). Same storage pattern as
+// progress photos; files live outside public/ and are served by a guarded route.
+model DelayPhoto {
+  id           String @id @default(cuid())
+  delayId      String
+  uploadedById String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String @unique
+
+  createdAt DateTime @default(now())
+
+  delay      DelayReport @relation(fields: [delayId], references: [id], onDelete: Restrict)
+  uploadedBy User        @relation("DelayPhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([delayId])
+  @@map("delay_photos")
 }
 
 model DelayCauseLink {

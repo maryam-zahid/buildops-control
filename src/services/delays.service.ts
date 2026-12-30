@@ -18,6 +18,7 @@ import { hasEffectivePermission } from "@/lib/permission-resolver";
 import { requireProjectAccess } from "@/lib/project-access";
 import { DomainError } from "@/lib/action-errors";
 import { siteActivityError } from "@/lib/project-status-rules";
+import { getStorage, presentFiles, validateOptionalPhotoFiles, type StoredFile } from "@/lib/file-storage";
 import {
   correctiveActionError,
   delayCauseLabels,
@@ -227,10 +228,32 @@ export async function getDelayReportOptions(projectId?: string): Promise<DelayRe
   };
 }
 
-export async function reportDelay(input: unknown) {
+async function storeDelayPhotos(files: File[], userId: string) {
+  const storage = getStorage();
+  const stored: StoredFile[] = [];
+
+  try {
+    for (const file of files) {
+      stored.push(await storage.save(file, `delays/${userId}`));
+    }
+  } catch (error) {
+    await Promise.all(stored.map((file) => storage.remove(file.storageKey)));
+    throw error;
+  }
+
+  return stored;
+}
+
+export async function reportDelay(input: unknown, photoFiles: File[] = []) {
   const user = await requireDelayReporter();
 
   const data = reportDelaySchema.parse(input);
+  const files = presentFiles(photoFiles);
+  const photoError = validateOptionalPhotoFiles(files);
+
+  if (photoError) {
+    throw new DomainError(photoError, "photos");
+  }
 
   // Suggestions are recalculated on the server: the form cannot invent links.
   const task = (await reportableTasks(user)).find((item) => item.id === data.taskId);
@@ -251,97 +274,107 @@ export async function reportDelay(input: unknown) {
     throw new DomainError("One of the selected causes is no longer valid. Reload the page and try again.", "suggestionKeys");
   }
 
-  return prisma.$transaction(
-    async (tx) => {
-      const project = await tx.project.findUniqueOrThrow({ where: { id: task.projectId }, select: { status: true } });
-      const statusError = siteActivityError(project.status, "REPORT_DELAY");
-      if (statusError) {
-        throw new DomainError(statusError, "taskId");
-      }
+  const stored = await storeDelayPhotos(files, user.id);
 
-      if (data.siteIssueId) {
-        const issue = await tx.siteIssue.findFirst({
-          where: { id: data.siteIssueId, taskId: task.id, status: SiteIssueStatus.OPEN },
-          select: { id: true },
-        });
-        if (!issue) {
-          throw new DomainError("Select an open issue on the same task.", "siteIssueId");
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const project = await tx.project.findUniqueOrThrow({ where: { id: task.projectId }, select: { status: true } });
+        const statusError = siteActivityError(project.status, "REPORT_DELAY");
+        if (statusError) {
+          throw new DomainError(statusError, "taskId");
         }
-      }
 
-      const code = nextDelayCode(await tx.delayReport.count({ where: { projectId: task.projectId } }));
+        if (data.siteIssueId) {
+          const issue = await tx.siteIssue.findFirst({
+            where: { id: data.siteIssueId, taskId: task.id, status: SiteIssueStatus.OPEN },
+            select: { id: true },
+          });
+          if (!issue) {
+            throw new DomainError("Select an open issue on the same task.", "siteIssueId");
+          }
+        }
 
-      const delay = await tx.delayReport.create({
-        data: {
-          projectId: task.projectId,
-          code,
-          taskId: task.id,
-          reportedById: user.id,
-          causeType: data.causeType,
-          description: data.description,
-          estimatedDays: data.estimatedDays,
-          siteIssueId: data.siteIssueId,
-        },
-        select: { id: true, code: true },
-      });
+        const code = nextDelayCode(await tx.delayReport.count({ where: { projectId: task.projectId } }));
 
-      // The linked site issue is always kept as evidence.
-      const links = [...picked];
-      if (data.siteIssueId && !links.some((link) => link.recordType === "SITE_ISSUE" && link.recordId === data.siteIssueId)) {
-        const issue = task.siteIssues.find((item) => item.id === data.siteIssueId);
-        if (issue) {
-          links.push({
-            key: `SITE_ISSUE:${issue.id}`,
+        const delay = await tx.delayReport.create({
+          data: {
+            projectId: task.projectId,
+            code,
+            taskId: task.id,
+            reportedById: user.id,
             causeType: data.causeType,
-            recordType: "SITE_ISSUE",
-            recordId: issue.id,
-            label: issue.code,
-            detail: issue.description,
+            description: data.description,
+            estimatedDays: data.estimatedDays,
+            siteIssueId: data.siteIssueId,
+            photos: { create: stored.map((file) => ({ ...file, uploadedById: user.id })) },
+          },
+          select: { id: true, code: true },
+        });
+
+        // The linked site issue is always kept as evidence.
+        const links = [...picked];
+        if (data.siteIssueId && !links.some((link) => link.recordType === "SITE_ISSUE" && link.recordId === data.siteIssueId)) {
+          const issue = task.siteIssues.find((item) => item.id === data.siteIssueId);
+          if (issue) {
+            links.push({
+              key: `SITE_ISSUE:${issue.id}`,
+              causeType: data.causeType,
+              recordType: "SITE_ISSUE",
+              recordId: issue.id,
+              label: issue.code,
+              detail: issue.description,
+            });
+          }
+        }
+
+        for (const link of links) {
+          await tx.delayCauseLink.create({
+            data: {
+              delayId: delay.id,
+              causeType: link.causeType,
+              recordType: link.recordType as DelayRecordType,
+              recordId: link.recordId,
+              label: link.label,
+              detail: link.detail,
+              ownerLabel: await ownerLabel(tx, link.recordType, link.recordId),
+              status: DelayLinkStatus.SUGGESTED,
+              suggested: true,
+              evidenceSnapshot: (await evidenceSnapshot(tx, link.recordType, link.recordId)) ?? {},
+              addedById: user.id,
+            },
           });
         }
-      }
 
-      for (const link of links) {
-        await tx.delayCauseLink.create({
-          data: {
-            delayId: delay.id,
-            causeType: link.causeType,
-            recordType: link.recordType as DelayRecordType,
-            recordId: link.recordId,
-            label: link.label,
-            detail: link.detail,
-            ownerLabel: await ownerLabel(tx, link.recordType, link.recordId),
-            status: DelayLinkStatus.SUGGESTED,
-            suggested: true,
-            evidenceSnapshot: (await evidenceSnapshot(tx, link.recordType, link.recordId)) ?? {},
-            addedById: user.id,
+        await createAuditLog(
+          {
+            actorId: user.id,
+            action: "DELAY_REPORTED",
+            entityType: "DelayReport",
+            entityId: delay.id,
+            description: `Reported ${code}: ${data.estimatedDays}-day delay on ${task.name}.`,
+            metadata: {
+              projectId: task.projectId,
+              taskId: task.id,
+              causeType: data.causeType,
+              estimatedDays: data.estimatedDays,
+              linkedRecords: links.map((link) => link.key),
+              siteIssueId: data.siteIssueId,
+              photoCount: stored.length,
+            },
           },
-        });
-      }
+          tx
+        );
 
-      await createAuditLog(
-        {
-          actorId: user.id,
-          action: "DELAY_REPORTED",
-          entityType: "DelayReport",
-          entityId: delay.id,
-          description: `Reported ${code}: ${data.estimatedDays}-day delay on ${task.name}.`,
-          metadata: {
-            projectId: task.projectId,
-            taskId: task.id,
-            causeType: data.causeType,
-            estimatedDays: data.estimatedDays,
-            linkedRecords: links.map((link) => link.key),
-            siteIssueId: data.siteIssueId,
-          },
-        },
-        tx
-      );
-
-      return { ...delay, linkCount: links.length };
-    },
-    { isolationLevel: "Serializable" }
-  );
+        return { ...delay, linkCount: links.length };
+      },
+      { isolationLevel: "Serializable" }
+    );
+  } catch (error) {
+    // Nothing was saved, so the uploaded files are removed again.
+    await Promise.all(stored.map((file) => getStorage().remove(file.storageKey)));
+    throw error;
+  }
 }
 
 /* Site page list: own reports (worker) or own + supervised tasks (supervisor). */
@@ -525,6 +558,7 @@ export async function getDelayDetail(projectId: string, delayId: string): Promis
       resolvedBy: { select: { firstName: true, lastName: true } },
       resolvedAt: true,
       resolutionNote: true,
+      photos: { select: { id: true, fileName: true }, orderBy: { createdAt: "asc" } },
       links: {
         select: {
           id: true,
@@ -592,6 +626,7 @@ export async function getDelayDetail(projectId: string, delayId: string): Promis
     resolvedByName: fullName(delay.resolvedBy),
     resolvedAt: delay.resolvedAt?.toISOString() ?? null,
     resolutionNote: delay.resolutionNote,
+    photos: delay.photos,
     links,
     canManage,
     canLink,

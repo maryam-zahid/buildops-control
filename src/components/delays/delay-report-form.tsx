@@ -169,6 +169,15 @@ export function DelayReportForm({ tasks, initialTaskId }: { tasks: DelayReportTa
         <FormField name="delay-description" label="What happened" required errors={errors.description}>
           <textarea id="delay-description" name="description" rows={3} minLength={10} maxLength={1000} required className="app-input" />
         </FormField>
+
+        <FormField
+          name="delay-photos"
+          label="Photos"
+          description="Optional. Up to 3 JPG, PNG or WEBP images, 3 MB each."
+          errors={errors.photos}
+        >
+          <input id="delay-photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="app-input" />
+        </FormField>
       </fieldset>
 
       <div className="app-form-actions">

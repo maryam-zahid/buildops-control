@@ -476,4 +476,26 @@ test("TC-141 delay summary data: list items carry the impact recorded at confirm
   for (const delay of delays.filter((d) => d.status === "REPORTED")) assert.equal(delay.confirmedImpactDays, null);
 });
 
+test("TC-142 optional photos on a delay report: stored, shown on the detail, invalid files refused", async () => {
+  as(worker);
+  const walls = (await svc.getDelayReportOptions()).tasks.find((t) => t.id === ids.walls);
+  assert.ok(walls);
+  const bad = [new File([new Uint8Array([1, 2, 3])], "notes.txt", { type: "text/plain" })];
+  const before = await prisma.delayReport.count();
+  await assert.rejects(svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Scaffold blew down overnight", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }, bad), /JPG, PNG or WEBP/);
+  assert.equal(await prisma.delayReport.count(), before);
+
+  // An empty file input (no file chosen) is ignored.
+  const empty = new File([], "", { type: "application/octet-stream" });
+  const result = await svc.reportDelay({ taskId: ids.walls, causeType: "OTHER", description: "Scaffold blew down overnight", estimatedDays: "1", siteIssueId: "", suggestionKeys: [] }, [...photo(), empty]);
+  const photos = await prisma.delayPhoto.findMany({ where: { delayId: result.id } });
+  assert.equal(photos.length, 1);
+  assert.equal(photos[0].uploadedById, worker.id);
+  assert.ok(photos[0].storageKey.startsWith(`delays/${worker.id}/`));
+
+  as(pm);
+  const detail = await svc.getDelayDetail(pid, result.id);
+  assert.deepEqual(detail?.photos.map((p) => p.id), [photos[0].id]);
+});
+
 test.after(async () => { await prisma.$disconnect(); });

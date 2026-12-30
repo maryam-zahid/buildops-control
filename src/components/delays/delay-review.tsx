@@ -263,6 +263,18 @@ export default function DelayReview({
           {delay.siteIssueCode ? ` · from site issue ${delay.siteIssueCode}` : ""}
         </p>
         <p className="whitespace-pre-line break-words text-sm">{delay.description}</p>
+        {delay.photos.length > 0 && (
+          <ul className="flex flex-wrap gap-3" aria-label="Delay photos">
+            {delay.photos.map((photo) => (
+              <li key={photo.id}>
+                <a href={`/api/files/delay-photos/${photo.id}`} target="_blank" rel="noreferrer" className="block">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- guarded route, not a static asset */}
+                  <img src={`/api/files/delay-photos/${photo.id}`} alt={photo.fileName} className="h-24 w-24 rounded-lg border border-border object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="text-xs text-muted">
           The chain shows records and their owners only. It does not decide who is legally at fault.
         </p>

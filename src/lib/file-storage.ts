@@ -125,3 +125,15 @@ export function validatePhotoFiles(files: File[]): string | null {
 
   return null;
 }
+
+/* Optional evidence photos (delay reports): none is fine; otherwise the
+   same type, size and count limits as progress photos. Empty file inputs
+   from a form (no name, 0 bytes) are dropped first. */
+
+export function presentFiles(files: File[]): File[] {
+  return files.filter((file) => file.size > 0 || file.name !== "");
+}
+
+export function validateOptionalPhotoFiles(files: File[]): string | null {
+  return files.length === 0 ? null : validatePhotoFiles(files);
+}

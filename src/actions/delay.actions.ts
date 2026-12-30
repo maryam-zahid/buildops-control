@@ -30,7 +30,7 @@ export async function reportDelayAction(
     const delay = await reportDelay({
       ...formFields(formData, ["taskId", "causeType", "description", "estimatedDays", "siteIssueId"]),
       suggestionKeys: formData.getAll("suggestionKeys").filter((value): value is string => typeof value === "string"),
-    });
+    }, formData.getAll("photos").filter((value): value is File => value instanceof File));
 
     revalidateDelays();
 
