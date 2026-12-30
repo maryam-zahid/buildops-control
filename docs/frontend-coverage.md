@@ -222,16 +222,16 @@ live; checks and causes that need Modules 4, 6 or 7 are shown as "not evaluated"
 
 | Area | Live now | Still demo |
 |---|---|---|
-| Readiness checks | Predecessors (incl. hold point), assignment, failed hold-point inspection; warnings for open site issues, passed start, predecessor forecast, missing schedule | Materials, blocking RFI and referenced-drawing approval (shown as "Not evaluated" and counted) |
+| Readiness checks | Predecessors (incl. hold point), assignment (supervisor or workers, SRS option a), failed hold-point inspection; warnings for open site issues, passed start, predecessor forecast, critical task with a predecessor behind plan, missing schedule. Look-ahead: not started and starting within 14 days | Materials, blocking RFI and referenced-drawing approval (shown as "Not evaluated" and counted) |
 | Readiness labels | Status rules unchanged; every badge and card shows the unevaluated count: "Blocked · N not evaluated", "At risk · N not evaluated", "Live checks passed · N not evaluated"; plain "Ready" only with nothing unevaluated and no warning. "Not applicable" (no predecessors, no drawing reference) is not counted | — |
-| Readiness screens | Board (E1), Task Details tab, badges on task list / My Tasks / Supervised Tasks, project overview counts | Demo board section on E1 |
-| Delay reporting | Worker / supervisor report on own tasks with readiness-suggested causes and a related site issue | — |
-| Delay review | PM confirms / removes / adds links, evidence changes, confirm / dismiss, corrective action, resolve | — |
-| Delay impact | CPM re-run: float absorbed, project days lost, affected successors; recorded at confirmation; client summary | — |
+| Readiness screens | Board (E1), Task Details tab, badges on task list / My Tasks / Supervised Tasks, project overview counts, PM and supervisor dashboard widgets | Demo board section on E1 |
+| Delay reporting | Worker on assigned tasks, supervisor and PM on any task of their project; readiness-suggested causes, related site issue, optional photos; PM gets suggestions for blocked tasks past their planned start | — |
+| Delay review | PM confirms / removes / adds links (supervisor links wait as suggestions), evidence changes, confirm / dismiss, corrective action, resolve; summary by cause type with total impact | — |
+| Delay impact | CPM re-run: float absorbed, project days lost, affected successors; recorded at confirmation; client summary on Progress and the client dashboard | — |
 | Notifications on readiness or delay changes | — | Module 10 (demo) |
 
 Migrations (in order): `20261230150000_add_delay_reports`, `20261230160000_add_delay_review`,
-`20261230170000_add_delay_impact`. No change to readiness tables: readiness is calculated on every request.
+`20261230170000_add_delay_impact`, `20261230180000_add_delay_photos`. No change to readiness tables: readiness is calculated on every request.
 
 New permission: `DELAY_MANAGE` (Project Manager). `DELAY_VIEW` is now also given to Site Supervisors.
 
@@ -239,11 +239,11 @@ New permission: `DELAY_MANAGE` (Project Manager). `DELAY_VIEW` is now also given
 
 | Check | Result |
 |---|---|
-| `npm test` | 99 tests pass |
-| `npm run test:integration` (PostgreSQL `*_test` database) | 33 scenarios pass (12 hold point / site issues + 21 readiness and delays) |
+| `npm test` | 106 tests pass |
+| `npm run test:integration` (PostgreSQL `*_test` database) | 39 scenarios pass (12 hold point / site issues + 27 readiness and delays) |
 | `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
 
 **Full readiness verification as defined in SRS 6.8 is pending live integration** of Modules 4 (materials),
 6 (RFIs) and 7 (drawing approval). Until then readiness results cover the live checks only and say so on screen.
 
-Manual browser tests TC-114 to TC-136 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.
+Manual browser tests TC-114 to TC-143 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.

@@ -351,7 +351,7 @@ test("TC-135 partial readiness: READY on live checks is labelled with the uneval
   assert.equal(walls?.readiness.notEvaluatedCount, 2);
 
   const tank = board.rows.find((r) => r.taskId === ids.tank);
-  // Referenced drawing P-01 is counted; no workers keeps it at risk.
+  // Referenced drawing P-01 is counted; the open issue ISS-9999 (TC-121) keeps it at risk.
   assert.equal(tank?.readiness.label, "At risk · 3 not evaluated");
 
   assert.equal(board.counts.fullyReady, 0);
