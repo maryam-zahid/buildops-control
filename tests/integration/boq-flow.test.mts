@@ -11,6 +11,7 @@ const svc = {
   ...(await import("@/services/rates.service")),
   ...(await import("@/services/boq.service")),
   ...(await import("@/services/tasks.service")),
+  ...(await import("@/services/schedule.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -108,4 +109,69 @@ test("TC-161 only the PM edits; the client does not see a draft", async () => {
   await svc.deleteBoqItem(pid, ex!.id);
   await svc.saveBoqItem(pid, null, item({ code: "EX-01", phase: "Excavation & Earthwork", description: "Excavation", rateLines: "[]", labourRate: "40", otherRate: "10", quantity: "1000" }));
   assert.equal((await svc.getProjectBoq(pid))?.current?.items.length, 3);
+});
+
+test("TC-162 plan approval alone keeps the project in planning", async () => {
+  as(pm);
+  await svc.setTaskSupervisor(pid, { taskId: ids.task, supervisorId: sup.id });
+  const plan = await svc.approvePlan(pid, { reason: "" });
+  assert.equal(plan.status, "PLANNING");
+  const status = await svc.getBaselineStatus(pid);
+  assert.deepEqual([status.scheduleApproved, status.costLocked, status.legacyWithoutCostBaseline], [true, false, false]);
+});
+
+test("TC-163 PM submits; the Client asks for changes, then approves and locks: project activates", async () => {
+  as(client);
+  await assert.rejects(svc.decideBoq(pid, { decision: "APPROVE", note: "" }), /no BOQ waiting/);
+
+  as(pm);
+  await svc.saveBoqItem(pid, null, item({ code: "FD-09", description: "Missing rate item", rateLines: "[]", labourRate: "", otherRate: "" }));
+  await assert.rejects(svc.submitBoq(pid), /no rate yet: FD-09/);
+  const fd9 = (await svc.getProjectBoq(pid))?.current?.items.find((i) => i.code === "FD-09");
+  await svc.deleteBoqItem(pid, fd9!.id);
+  const submitted = await svc.submitBoq(pid);
+  assert.equal(submitted.total, 151830);
+  await assert.rejects(svc.saveBoqItem(pid, null, item({ code: "FD-03" })), /waiting for the Client/);
+
+  as(client);
+  const seen = await svc.getProjectBoq(pid);
+  assert.equal(seen?.current?.status, "SUBMITTED");
+  assert.equal(seen?.canDecide, true);
+  await assert.rejects(svc.decideBoq(pid, { decision: "REQUEST_CHANGES", note: "" }), /what should change/);
+  await svc.decideBoq(pid, { decision: "REQUEST_CHANGES", note: "Use 5% wastage on cement" });
+
+  as(pm);
+  const draft = await svc.getProjectBoq(pid);
+  assert.equal(draft?.current?.status, "DRAFT");
+  assert.equal(draft?.current?.decisionNote, "Use 5% wastage on cement");
+  const fd = draft?.current?.items.find((i) => i.code === "FD-01");
+  await svc.saveBoqItem(pid, fd!.id, item({ taskId: ids.task, rateLines: JSON.stringify([{ materialId: ids.cement, consumptionPerUnit: 0.1, wastagePercent: 5, rate: 1650 }]) }));
+  await svc.submitBoq(pid);
+
+  // Another client of the system cannot decide.
+  as(client2);
+  await assert.rejects(svc.decideBoq(pid, { decision: "APPROVE", note: "" }), /do not have access/);
+
+  as(client);
+  const result = await svc.decideBoq(pid, { decision: "APPROVE", note: "" });
+  assert.deepEqual([result.locked, result.activated], [true, true]);
+  assert.equal((await prisma.project.findUnique({ where: { id: pid } }))?.status, "ACTIVE");
+  as(pm);
+  const locked = await svc.getProjectBoq(pid);
+  // 0.1 × 1.05 × 1650 = 173.25 → 17,325 + 12,000 + 3,000 = 32,325
+  assert.equal(locked?.baselineTotal, 32325 + 50000 + 70000);
+  assert.equal(locked?.canEdit, false);
+  await assert.rejects(svc.saveBoqItem(pid, null, item({ code: "FD-04" })), /budget change request/);
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: "PROJECT_ACTIVATED", entityId: pid } }));
+});
+
+test("TC-164 active project without a cost baseline shows the legacy banner", async () => {
+  const legacy = await mkProject("Old Tower", [pm], null);
+  await prisma.project.update({ where: { id: legacy }, data: { status: "ACTIVE", baselineVersion: 1 } });
+  as(pm);
+  const status = await svc.getBaselineStatus(legacy);
+  assert.equal(status.legacyWithoutCostBaseline, true);
+  await svc.saveBoqItem(legacy, null, item());
+  await assert.rejects(svc.submitBoq(legacy), /no client yet/);
+  assert.equal((await prisma.project.findUnique({ where: { id: legacy } }))?.status, "ACTIVE");
 });

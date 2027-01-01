@@ -46,6 +46,8 @@ test("PM plans: phase, hold-point task, plain task, successor; approve plan", as
   as(sup);
   for (const id of [steelId, plainId, pourId]) await svc.assignWorker(pid, { taskId: id, workerId: worker.id });
   as(pm);
+  // Stage 2: the project becomes active only with a Client-locked BOQ (cost baseline).
+  await prisma.boqVersion.create({ data: { projectId: pid, versionNumber: 1, status: "LOCKED", total: 1, createdById: pm.id } });
   const r = await svc.approvePlan(pid, { reason: "" });
   assert.equal(r.status, "ACTIVE");
 });

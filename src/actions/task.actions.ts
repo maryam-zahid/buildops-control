@@ -222,7 +222,9 @@ export async function approvePlanAction(
       success: true,
       message:
         result.version === 1
-          ? "Plan approved. Baseline v1 is set and the project is now active."
+          ? result.status === "ACTIVE"
+            ? "Plan approved. Baseline v1 is set and the project is now active."
+            : "Plan approved and schedule baseline v1 is set. The project becomes active when the Client approves and locks the BOQ (cost baseline)."
           : `Baseline v${result.version} is set.`,
     };
   } catch (error) {

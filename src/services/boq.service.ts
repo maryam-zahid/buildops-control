@@ -6,13 +6,13 @@ import { Role } from "@/generated/prisma/enums";
 import { Permission } from "@/constants/permissions";
 import { DomainError } from "@/lib/action-errors";
 import { calculateItemCost, calculateLineCost, isMissingRate, sumCosts } from "@/lib/boq";
-import { boqEditError } from "@/lib/boq-workflow";
+import { activationMissing, boqEditError, boqSubmitProblems, clientDecisionError } from "@/lib/boq-workflow";
 import { AuthorizationError } from "@/lib/permissions";
 import { getEffectivePermissions } from "@/lib/permission-resolver";
 import { prisma } from "@/lib/prisma";
 import { requireProjectAccess } from "@/lib/project-access";
 import { idSchema } from "@/validations/common.schema";
-import { boqItemSchema } from "@/validations/boq.schema";
+import { boqDecisionSchema, boqItemSchema } from "@/validations/boq.schema";
 import { createAuditLog } from "@/services/audit.service";
 
 import type { BoqVersionSummary, LiveBoqItem, ProjectBoq } from "@/types/boq-live.types";
@@ -419,4 +419,179 @@ export async function deleteBoqItem(projectId: string, itemId: string) {
 
     return item;
   });
+}
+
+/* ---------- Submit (PM) and Approve & Lock (Client) ---------- */
+
+export async function submitBoq(projectId: string) {
+  const user = await requireProjectAccess(projectId, Permission.BOQ_MANAGE);
+
+  return prisma.$transaction(
+    async (tx) => {
+      const project = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { name: true, status: true, clientId: true } });
+      const version = await tx.boqVersion.findFirst({
+        where: { projectId },
+        select: { id: true, status: true, versionNumber: true },
+        orderBy: { versionNumber: "desc" },
+      });
+
+      if (!version || version.status !== "DRAFT") {
+        throw new DomainError(boqEditError(version?.status ?? null, project.status) ?? "Add BOQ items before submitting.");
+      }
+
+      const editError = boqEditError("DRAFT", project.status);
+
+      if (editError) {
+        throw new DomainError(editError);
+      }
+
+      if (!project.clientId) {
+        throw new DomainError("This project has no client yet. Ask the Administrator to link the client before submitting the BOQ.");
+      }
+
+      const items = await tx.boqItem.findMany({ where: { versionId: version.id }, select: boqItemSelect });
+      const problems = boqSubmitProblems(items.map((item) => ({ ...item, total: itemCost(item).total })));
+
+      if (problems.length > 0) {
+        throw new DomainError(problems.join(" "));
+      }
+
+      const total = versionTotal(items);
+
+      await tx.boqVersion.update({
+        where: { id: version.id },
+        data: { status: "SUBMITTED", total, submittedAt: new Date(), submittedById: user.id },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: "BOQ_SUBMITTED",
+          entityType: "BoqVersion",
+          entityId: version.id,
+          description: `Submitted BOQ v${version.versionNumber} of ${project.name} (PKR ${total}) for Client approval.`,
+          metadata: { projectId, total, itemCount: items.length },
+        },
+        tx
+      );
+
+      return { versionNumber: version.versionNumber, total };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+export async function decideBoq(projectId: string, input: unknown) {
+  const user = await requireProjectAccess(projectId, Permission.BOQ_APPROVE);
+  const data = boqDecisionSchema.parse(input);
+
+  if (data.decision === "REQUEST_CHANGES" && (!data.note || data.note.length < 5)) {
+    throw new DomainError("Say what should change (at least 5 characters).", "note");
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const project = await tx.project.findUniqueOrThrow({
+        where: { id: projectId },
+        select: { name: true, status: true, clientId: true, baselineVersion: true },
+      });
+
+      if (project.clientId !== user.id) {
+        throw new DomainError("Only this project's client can approve its BOQ.");
+      }
+
+      const version = await tx.boqVersion.findFirst({
+        where: { projectId },
+        select: { id: true, status: true, versionNumber: true },
+        orderBy: { versionNumber: "desc" },
+      });
+      const error = clientDecisionError(version?.status ?? null);
+
+      if (error || !version) {
+        throw new DomainError(error ?? "There is no BOQ waiting for approval.");
+      }
+
+      if (data.decision === "REQUEST_CHANGES") {
+        await tx.boqVersion.update({
+          where: { id: version.id },
+          data: { status: "DRAFT", decidedAt: new Date(), decidedById: user.id, decisionNote: data.note },
+        });
+
+        await createAuditLog(
+          {
+            actorId: user.id,
+            action: "BOQ_CHANGES_REQUESTED",
+            entityType: "BoqVersion",
+            entityId: version.id,
+            description: `Client asked for changes to BOQ v${version.versionNumber} of ${project.name}.`,
+            metadata: { projectId, note: data.note },
+          },
+          tx
+        );
+
+        return { locked: false, activated: false, versionNumber: version.versionNumber, missing: [] as string[] };
+      }
+
+      const items = await tx.boqItem.findMany({ where: { versionId: version.id }, select: boqItemSelect });
+      const total = versionTotal(items);
+
+      await tx.boqVersion.update({
+        where: { id: version.id },
+        data: { status: "LOCKED", total, decidedAt: new Date(), decidedById: user.id, decisionNote: data.note },
+      });
+
+      await createAuditLog(
+        {
+          actorId: user.id,
+          action: "BOQ_APPROVED_LOCKED",
+          entityType: "BoqVersion",
+          entityId: version.id,
+          description: `Client approved and locked BOQ v${version.versionNumber} of ${project.name} (PKR ${total}); cost baseline set.`,
+          metadata: { projectId, total },
+        },
+        tx
+      );
+
+      const missing = activationMissing({ scheduleApproved: project.baselineVersion > 0, costLocked: true });
+      const activated = project.status === "PLANNING" && missing.length === 0;
+
+      if (activated) {
+        await tx.project.update({ where: { id: projectId }, data: { status: "ACTIVE" } });
+
+        await createAuditLog(
+          {
+            actorId: user.id,
+            action: "PROJECT_ACTIVATED",
+            entityType: "Project",
+            entityId: projectId,
+            description: `${project.name} is now active: schedule baseline and cost baseline are both approved.`,
+            metadata: { previousStatus: project.status, newStatus: "ACTIVE" },
+          },
+          tx
+        );
+      }
+
+      return { locked: true, activated, versionNumber: version.versionNumber, missing };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+/* Project overview: banner for active projects that started before the
+   cost baseline rule, and what is still needed to activate a project. */
+export async function getBaselineStatus(projectId: string) {
+  await requireProjectAccess(projectId, Permission.PROJECT_VIEW);
+
+  const [project, baseline, open] = await Promise.all([
+    prisma.project.findUnique({ where: { id: projectId }, select: { status: true, baselineVersion: true } }),
+    findCostBaseline(prisma, projectId),
+    prisma.boqVersion.findFirst({ where: { projectId, status: { in: ["DRAFT", "SUBMITTED"] } }, select: { status: true } }),
+  ]);
+
+  return {
+    costLocked: Boolean(baseline),
+    scheduleApproved: (project?.baselineVersion ?? 0) > 0,
+    boqStatus: open?.status ?? (baseline ? "LOCKED" : null),
+    legacyWithoutCostBaseline: Boolean(project && project.status !== "PLANNING" && !baseline),
+  };
 }

@@ -9,6 +9,7 @@ import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
 import BoqLive from "@/components/boq/boq-live";
+import BoqWorkflowPanel from "@/components/boq/boq-workflow-panel";
 import CostPageLinks from "@/components/cost/cost-page-links";
 
 type BoqPageProps = {
@@ -37,7 +38,18 @@ async function BoqContent({ params }: BoqPageProps) {
         backLabel="Back to Project"
       />
       <CostPageLinks projectId={projectId} current="boq" />
-      <BoqLive boq={boq} materials={materials} tasks={tasks} />
+      {boq.project.status !== "PLANNING" && !boq.costLocked && (
+        <div role="alert" className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm">
+          <p className="font-semibold">Cost baseline not approved</p>
+          <p>This project became active before the BOQ rule. Prepare the BOQ and send it to the Client for approval; nothing else changes.</p>
+        </div>
+      )}
+      <BoqLive
+        boq={boq}
+        materials={materials}
+        tasks={tasks}
+        workflow={<BoqWorkflowPanel boq={boq} canSubmit={boq.canEdit && boq.current?.status === "DRAFT" && boq.current.items.length > 0} />}
+      />
     </div>
   );
 }
