@@ -42,6 +42,7 @@ export type EquipmentHistoryEntry = {
   note: string;
   recordedBy: string;
   createdAt: string;
+  siteIssueCode: string | null;
 };
 
 export type EquipmentDetail = EquipmentItem & {

@@ -62,6 +62,7 @@ function IssueReportForm({ tasks }: { tasks: IssueTaskOption[] }) {
     type: "",
     taskId: "",
     equipmentName: "",
+    equipmentId: "",
     estimatedDelayDays: "",
     description: "",
   };
@@ -78,6 +79,14 @@ function IssueReportForm({ tasks }: { tasks: IssueTaskOption[] }) {
   }
 
   const errors = state.errors ?? {};
+  const taskEquipment = tasks.find((task) => task.id === values.taskId)?.equipment ?? [];
+  // Default to the first allocated machine; "OTHER" means a machine outside the register.
+  const equipmentChoice = taskEquipment.some((item) => item.id === values.equipmentId)
+    ? values.equipmentId
+    : values.equipmentId === "OTHER"
+      ? "OTHER"
+      : (taskEquipment[0]?.id ?? "OTHER");
+  const equipmentId = equipmentChoice === "OTHER" ? "" : equipmentChoice;
 
   return (
     <form action={formAction} className="app-card max-w-4xl space-y-6" aria-busy={pending}>
@@ -141,15 +150,35 @@ function IssueReportForm({ tasks }: { tasks: IssueTaskOption[] }) {
             </FormField>
           )}
 
-          {values.type === "EQUIPMENT_BREAKDOWN" && (
+          {values.type === "EQUIPMENT_BREAKDOWN" && taskEquipment.length > 0 && (
             <FormField
-              name="equipmentName"
+              name="equipmentId"
               label="Equipment"
               required
-              description="e.g. Concrete mixer M-02"
+              description="Machines allocated to this task. The chosen machine goes under repair in the Equipment Register."
+              errors={errors.equipmentId}
+            >
+              <input type="hidden" name="equipmentId" value={equipmentId} />
+              <select className="app-input" {...bind("equipmentId", true)} name={undefined} value={equipmentChoice}>
+                {taskEquipment.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+                <option value="OTHER">Other equipment (not in the register)</option>
+              </select>
+            </FormField>
+          )}
+
+          {values.type === "EQUIPMENT_BREAKDOWN" && !equipmentId && (
+            <FormField
+              name="equipmentName"
+              label={taskEquipment.length > 0 ? "Other equipment" : "Equipment"}
+              required
+              description="No register machine is allocated to this task. Name the equipment, e.g. Vibrator V-02."
               errors={errors.equipmentName}
             >
-              <input type="text" maxLength={100} required className="app-input" {...bind("equipmentName")} />
+              <input type="text" maxLength={100} required className="app-input" {...bind("equipmentName", true)} />
             </FormField>
           )}
         </div>

@@ -337,6 +337,7 @@ export function EquipmentProfile({ equipment, canManage }: { equipment: Equipmen
                     {event.type === "BREAKDOWN" ? "Breakdown" : "Repaired"}
                   </span>{" "}
                   · {dateTimeFormatter.format(new Date(event.createdAt))} · {event.recordedBy}
+                  {event.siteIssueCode && <> · site issue {event.siteIssueCode}</>}
                 </p>
                 <p className="text-muted">{event.note}</p>
               </li>

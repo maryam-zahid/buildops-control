@@ -20,6 +20,7 @@ import { nextCode } from "@/lib/purchasing";
 import { idSchema } from "@/validations/common.schema";
 import { equipmentAllocationSchema, equipmentNoteSchema, equipmentSchema } from "@/validations/equipment.schema";
 import { createAuditLog } from "@/services/audit.service";
+import { siteIssuesForBookedTasks } from "@/services/equipment-breakdown.service";
 
 import type {
   EquipmentBooking,
@@ -115,6 +116,7 @@ export async function getEquipmentDetail(equipmentId: string): Promise<Equipment
           note: true,
           createdAt: true,
           recordedBy: { select: { firstName: true, lastName: true } },
+          siteIssue: { select: { code: true } },
         },
         orderBy: { createdAt: "desc" },
       },
@@ -134,6 +136,7 @@ export async function getEquipmentDetail(equipmentId: string): Promise<Equipment
       note: event.note,
       recordedBy: personName(event.recordedBy),
       createdAt: event.createdAt.toISOString(),
+      siteIssueCode: event.siteIssue?.code ?? null,
     })),
     bookings: row.allocations.map((allocation) => toBooking(allocation, visible)),
   };
@@ -284,7 +287,9 @@ export async function recordEquipmentBreakdown(equipmentId: string, input: unkno
         tx
       );
 
-      return { code: equipment.code, name: equipment.name };
+      const siteIssues = await siteIssuesForBookedTasks(tx, { equipment, note, userId: user.id });
+
+      return { code: equipment.code, name: equipment.name, siteIssues };
     },
     { isolationLevel: "Serializable" }
   );
@@ -327,7 +332,9 @@ export async function markEquipmentRepaired(equipmentId: string, input: unknown)
         tx
       );
 
-      return { code: equipment.code, name: equipment.name, status };
+      const openIssues = await tx.siteIssue.count({ where: { equipmentId: id, status: "OPEN" } });
+
+      return { code: equipment.code, name: equipment.name, status, openIssues };
     },
     { isolationLevel: "Serializable" }
   );
@@ -543,4 +550,30 @@ export async function releaseEquipmentAllocation(projectId: string, allocationId
     },
     { isolationLevel: "Serializable" }
   );
+}
+
+/* Site issue form: machines allocated to each of the reporter's tasks. */
+export async function getAllocatedEquipmentForTasks(taskIds: string[]) {
+  await requirePermission(Permission.SITE_ISSUE_REPORT);
+
+  const bookings = await prisma.equipmentAllocation.findMany({
+    where: { taskId: { in: taskIds }, releasedAt: null },
+    select: { taskId: true, equipment: { select: { id: true, code: true, name: true, status: true } } },
+    orderBy: { equipment: { code: "asc" } },
+  });
+
+  const byTask = new Map<string, { id: string; label: string }[]>();
+
+  for (const booking of bookings) {
+    const list = byTask.get(booking.taskId) ?? [];
+    const repair = booking.equipment.status === "UNDER_REPAIR" ? " (already under repair)" : "";
+
+    if (!list.some((item) => item.id === booking.equipment.id)) {
+      list.push({ id: booking.equipment.id, label: `${booking.equipment.code} ${booking.equipment.name}${repair}` });
+    }
+
+    byTask.set(booking.taskId, list);
+  }
+
+  return byTask;
 }

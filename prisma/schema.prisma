@@ -443,6 +443,9 @@ model SiteIssue {
   type               SiteIssueType
   description        String
   equipmentName      String?
+  // Register machine named in an equipment breakdown (optional: small
+  // tools that are not in the register are named in equipmentName only).
+  equipmentId        String?
   estimatedDelayDays Int?
   status             SiteIssueStatus @default(OPEN)
   reportedById       String
@@ -453,16 +456,19 @@ model SiteIssue {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project    Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  task       Task?   @relation(fields: [taskId], references: [id], onDelete: Restrict)
-  reportedBy User    @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
-  resolvedBy User?   @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
-  delays     DelayReport[]
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task            Task?            @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  reportedBy      User             @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  resolvedBy      User?            @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+  equipment       Equipment?       @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  delays          DelayReport[]
+  equipmentEvents EquipmentEvent[]
 
   @@unique([projectId, code])
   @@index([taskId])
   @@index([status])
   @@index([reportedById])
+  @@index([equipmentId])
   @@map("site_issues")
 }
 
@@ -755,6 +761,7 @@ model Equipment {
   createdBy   User                  @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   events      EquipmentEvent[]
   allocations EquipmentAllocation[]
+  siteIssues  SiteIssue[]
 
   @@index([status])
   @@map("equipment")
@@ -767,11 +774,14 @@ model EquipmentEvent {
   type         EquipmentEventType
   note         String
   recordedById String
+  // Set when the breakdown came from a site issue reported on a task.
+  siteIssueId  String?
 
   createdAt DateTime @default(now())
 
-  equipment  Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
-  recordedBy User      @relation("EquipmentEventRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  equipment  Equipment  @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  recordedBy User       @relation("EquipmentEventRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  siteIssue  SiteIssue? @relation(fields: [siteIssueId], references: [id], onDelete: Restrict)
 
   @@index([equipmentId, createdAt])
   @@map("equipment_events")

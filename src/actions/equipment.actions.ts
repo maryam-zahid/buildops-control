@@ -65,7 +65,14 @@ export async function recordEquipmentBreakdownAction(
 
     revalidateEquipment();
 
-    return { success: true, message: `${result.code} ${result.name} is now under repair.` };
+    const raised = result.siteIssues.map((issue) => `${issue.code} on ${issue.taskName}`).join(", ");
+
+    return {
+      success: true,
+      message: raised
+        ? `${result.code} ${result.name} is now under repair. Site issues raised for booked tasks: ${raised}.`
+        : `${result.code} ${result.name} is now under repair. It was not booked on any active task.`,
+    };
   } catch (error) {
     return toActionState(error, "Unable to record the breakdown.");
   }
@@ -83,7 +90,11 @@ export async function markEquipmentRepairedAction(
 
     return {
       success: true,
-      message: `${result.code} ${result.name} is repaired and ${result.status === "IN_USE" ? "back in use" : "available"}.`,
+      message:
+        `${result.code} ${result.name} is repaired and ${result.status === "IN_USE" ? "back in use" : "available"}.` +
+        (result.openIssues > 0
+          ? ` ${result.openIssues} site issue${result.openIssues === 1 ? " is" : "s are"} still open; the task supervisor or Project Manager resolves ${result.openIssues === 1 ? "it" : "them"}.`
+          : ""),
     };
   } catch (error) {
     return toActionState(error, "Unable to mark the equipment repaired.");

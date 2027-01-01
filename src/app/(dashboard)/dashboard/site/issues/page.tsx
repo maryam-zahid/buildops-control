@@ -8,6 +8,7 @@ import { getMyTasks } from "@/services/progress-reports.service";
 import { getSupervisedTasks } from "@/services/verification.service";
 import { getMySiteIssues } from "@/services/site-issues.service";
 import { getDelayReportOptions, getMyDelayReports } from "@/services/delays.service";
+import { getAllocatedEquipmentForTasks } from "@/services/equipment.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -44,7 +45,7 @@ async function IssueReportsContent() {
   const delayOptionsPromise = getDelayReportOptions();
   const delaysPromise = getMyDelayReports();
 
-  const tasks: IssueTaskOption[] = isSupervisor
+  const taskRows: IssueTaskOption[] = isSupervisor
     ? (await getSupervisedTasks()).map((task) => ({
         id: task.id,
         name: task.name,
@@ -55,6 +56,8 @@ async function IssueReportsContent() {
         name: task.name,
         projectName: task.projectName,
       }));
+  const equipmentByTask = await getAllocatedEquipmentForTasks(taskRows.map((task) => task.id));
+  const tasks = taskRows.map((task) => ({ ...task, equipment: equipmentByTask.get(task.id) ?? [] }));
 
   return (
     <div className="space-y-6 desktop:space-y-8">

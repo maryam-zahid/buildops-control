@@ -11,6 +11,8 @@ const svc = {
   ...(await import("@/services/suppliers.service")),
   ...(await import("@/services/equipment.service")),
   ...(await import("@/services/tasks.service")),
+  ...(await import("@/services/site-issues.service")),
+  ...(await import("@/services/readiness.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -218,4 +220,69 @@ test("TC-152 release keeps history and frees the machine; under repair it cannot
   await assert.rejects(svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.crane, fromDate: "2027-03-01", toDate: "2027-03-02" }), /under repair/);
   as(officer);
   await svc.markEquipmentRepaired(ids.crane, { note: "Seal replaced" });
+});
+
+test("TC-153 supervisor reports a breakdown on an allocated machine: it goes under repair with history", async () => {
+  await prisma.project.update({ where: { id: pA }, data: { status: "ACTIVE" } });
+  as(pm);
+  await svc.setTaskSupervisor(pA, { taskId: ids.walls, supervisorId: sup.id });
+  await svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.mixer, fromDate: "2027-03-01", toDate: "2027-03-05" });
+
+  as(sup);
+  const base = { taskId: ids.walls, type: "EQUIPMENT_BREAKDOWN", description: "Mixer drum stopped turning mid pour", equipmentName: "", estimatedDelayDays: "" };
+  await assert.rejects(svc.reportSiteIssue({ ...base, equipmentId: ids.crane }), /allocated to this task/);
+  const issue = await svc.reportSiteIssue({ ...base, equipmentId: ids.mixer });
+  assert.equal(issue.equipmentUnderRepair, true);
+  assert.equal(issue.equipmentName, "EQ-0001 Concrete mixer");
+
+  as(officer);
+  const detail = await svc.getEquipmentDetail(ids.mixer);
+  assert.equal(detail?.status, "UNDER_REPAIR");
+  assert.equal(detail?.events[0].siteIssueCode, issue.code);
+  assert.equal(detail?.events[0].recordedBy, "sup T");
+
+  // A second report on the same machine links the issue but adds no new breakdown event.
+  as(sup);
+  const again = await svc.reportSiteIssue({ ...base, description: "Still not working after restart", equipmentId: ids.mixer });
+  assert.equal(again.equipmentUnderRepair, false);
+
+  // Small tools outside the register are still named in text.
+  const tool = await svc.reportSiteIssue({ ...base, description: "Poker vibrator motor failed", equipmentName: "Vibrator V-02" });
+  assert.equal(tool.equipmentName, "Vibrator V-02");
+
+  as(pm);
+  const readiness = await svc.getTaskReadiness(pA, ids.walls);
+  assert.ok(readiness?.readiness.warnings.some((w) => w.key === "SITE_ISSUE" && w.evidence.some((e) => e.label === issue.code)));
+});
+
+test("TC-154 officer marks repaired: back in use, site issues stay open for the supervisor", async () => {
+  as(officer);
+  const result = await svc.markEquipmentRepaired(ids.mixer, { note: "False alarm: drum belt was loose, tightened" });
+  assert.equal(result.status, "IN_USE");
+  assert.equal(result.openIssues, 2);
+  as(sup);
+  const open = (await svc.getMySiteIssues()).filter((i) => i.status === "OPEN" && i.equipmentName === "EQ-0001 Concrete mixer");
+  assert.equal(open.length, 2);
+  await svc.resolveSiteIssue({ issueId: open[0].id, resolutionNote: "Mixer repaired by procurement" });
+});
+
+test("TC-155 officer breakdown raises a site issue on each booked active task", async () => {
+  as(pm);
+  await svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.crane, fromDate: "2027-04-01", toDate: "2027-04-03" });
+  as(pm2);
+  await svc.allocateEquipment(pB, ids.excavation, { equipmentId: ids.crane, fromDate: "2027-04-10", toDate: "2027-04-12" });
+
+  as(officer);
+  const result = await svc.recordEquipmentBreakdown(ids.crane, { note: "Boom cable frayed" });
+  // Bahria Plaza is still in planning, so only the Ali Residency task gets an issue.
+  assert.deepEqual(result.siteIssues.map((i) => i.taskName), ["Plinth walls"]);
+  const raised = await prisma.siteIssue.findFirst({ where: { code: result.siteIssues[0].code, projectId: pA } });
+  assert.equal(raised?.type, "EQUIPMENT_BREAKDOWN");
+  assert.equal(raised?.equipmentId, ids.crane);
+  assert.equal(raised?.reportedById, officer.id);
+  assert.match(raised?.description ?? "", /EQ-0002 Crane 20 ton broke down .*Boom cable frayed/);
+
+  // The task supervisor sees it in their issue list.
+  as(sup);
+  assert.ok((await svc.getMySiteIssues()).some((i) => i.code === raised?.code));
 });

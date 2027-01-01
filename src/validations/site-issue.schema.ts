@@ -23,6 +23,12 @@ export const reportSiteIssueSchema = z
 
     equipmentName: optionalTextSchema(100, "Equipment"),
 
+    // A machine from the Equipment Register allocated to the task.
+    equipmentId: z
+      .string()
+      .optional()
+      .transform((value) => value?.trim() || null),
+
     estimatedDelayDays: z
       .string()
       .trim()
@@ -33,7 +39,7 @@ export const reportSiteIssueSchema = z
       ),
   })
   .superRefine((data, context) => {
-    if (data.type === "EQUIPMENT_BREAKDOWN" && !data.equipmentName) {
+    if (data.type === "EQUIPMENT_BREAKDOWN" && !data.equipmentName && !data.equipmentId) {
       context.addIssue({
         code: "custom",
         path: ["equipmentName"],
