@@ -71,6 +71,7 @@ model User {
   equipmentEvents      EquipmentEvent[]    @relation("EquipmentEventRecordedBy")
   equipmentAllocations EquipmentAllocation[] @relation("EquipmentAllocatedBy")
   equipmentReleases    EquipmentAllocation[] @relation("EquipmentReleasedBy")
+  recordedRates        MaterialRate[]      @relation("MaterialRateRecordedBy")
 
   // Indexes
   @@index([role])
@@ -686,6 +687,7 @@ model Material {
 
   createdBy User               @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   suppliers SupplierMaterial[]
+  rates     MaterialRate[]
 
   @@unique([name, unit])
   @@index([category])
@@ -709,6 +711,7 @@ model Supplier {
 
   createdBy User               @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   materials SupplierMaterial[]
+  rates     MaterialRate[]
 
   @@index([category])
   @@index([isActive])
@@ -809,4 +812,25 @@ model EquipmentAllocation {
   @@index([equipmentId, releasedAt])
   @@index([taskId])
   @@map("equipment_allocations")
+}
+
+// Rate log: market rate of a material on a date. The latest rate is the
+// default in BOQ rate analysis. A change above 10% needs a note.
+model MaterialRate {
+  id            String   @id @default(cuid())
+  materialId    String
+  rate          Float
+  effectiveDate DateTime @db.Date
+  supplierId    String?
+  note          String?
+  recordedById  String
+
+  createdAt DateTime @default(now())
+
+  material   Material  @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  recordedBy User      @relation("MaterialRateRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([materialId, effectiveDate])
+  @@map("material_rates")
 }

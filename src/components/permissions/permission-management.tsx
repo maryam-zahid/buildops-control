@@ -114,6 +114,7 @@ const permissionLabels: Record<
   READINESS_VIEW: "View Task Readiness",
   DELAY_VIEW: "View Delay Reports",
   DELAY_MANAGE: "Review and Resolve Delays",
+  RATE_MANAGE: "Record Material Rates",
   APPROVAL_VIEW: "View Approvals Inbox",
 };
 

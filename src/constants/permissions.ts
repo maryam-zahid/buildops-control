@@ -78,6 +78,9 @@ export const Permission = {
   // Module 9: confirm / remove cause links, decide and resolve delays
   DELAY_MANAGE: "DELAY_MANAGE",
 
+  // Module 4 (live): material rate log
+  RATE_MANAGE: "RATE_MANAGE",
+
   // Project Manager approvals inbox (frontend on demo data)
   APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
@@ -159,6 +162,7 @@ export const rolePermissions: Readonly<
     Permission.MATERIAL_MANAGE,
     Permission.SUPPLIER_MANAGE,
     Permission.EQUIPMENT_MANAGE,
+    Permission.RATE_MANAGE,
   ],
 
   [Role.ARCHITECT]: [

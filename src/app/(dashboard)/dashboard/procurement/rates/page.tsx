@@ -1,31 +1,43 @@
-import { Role } from "@/generated/prisma/enums";
+import { Suspense } from "react";
+
 import { Permission } from "@/constants/permissions";
-import { PickerDemoPage } from "@/components/layout/demo-page";
-import RateLog from "@/components/purchasing/rate-log";
+import { todayInPakistan } from "@/lib/dates";
+import { requirePagePermission } from "@/lib/permissions";
+import { hasEffectivePermission } from "@/lib/permission-resolver";
+import { getRateLog } from "@/services/rates.service";
+import { getSuppliers } from "@/services/suppliers.service";
 
-type Props = { searchParams: Promise<Record<string, string | undefined>> };
+import PageContainer from "@/components/layout/page-container";
+import PageHeader from "@/components/layout/page-header";
+import LoadingCard from "@/components/ui/loading-card";
+import RateLog from "@/components/masters/rate-log";
 
-/* R7 Rate Log (Procurement records; PM views). */
-export default function RatesPage({ searchParams }: Props) {
+/* R7 Rate Log (LIVE): Procurement records; PM views. */
+
+async function RatesContent() {
+  const user = await requirePagePermission(Permission.PROCUREMENT_VIEW);
+  const [log, suppliers, canManage] = await Promise.all([
+    getRateLog(),
+    getSuppliers(),
+    hasEffectivePermission(user.role, Permission.RATE_MANAGE),
+  ]);
+
   return (
-    <PickerDemoPage
-      searchParams={searchParams}
-      permissions={[Permission.PROCUREMENT_VIEW]}
-      loadingLabel="Loading rate log..."
-      render={({ projectId, role, userName, query }) => ({
-        title: "Rate Log",
-        description: "Material rates over time. New purchase order lines suggest the latest rate.",
-        notice: "Demo rate log, used by Purchase Orders, rate alerts and cost reports until you reload. The locked BOQ is not changed. Nothing is saved.",
-        body: (
-          <RateLog
-            key={projectId}
-            projectId={projectId}
-            canManage={role === Role.PROCUREMENT_OFFICER}
-            recorderName={userName}
-            initialMaterialId={query.material ?? null}
-          />
-        ),
-      })}
-    />
+    <div className="space-y-6 desktop:space-y-8">
+      <PageHeader title="Rate Log" description="Material rates over time. BOQ rate analysis suggests the latest rate; a locked BOQ is not changed." />
+      <RateLog materials={log.materials} entries={log.entries} suppliers={suppliers} canManage={canManage} today={todayInPakistan()} />
+    </div>
+  );
+}
+
+export default function RatesPage() {
+  return (
+    <main className="bg-background">
+      <PageContainer>
+        <Suspense fallback={<LoadingCard label="Loading rate log..." />}>
+          <RatesContent />
+        </Suspense>
+      </PageContainer>
+    </main>
   );
 }
