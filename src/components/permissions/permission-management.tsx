@@ -105,6 +105,7 @@ const permissionLabels: Record<
   NOTIFICATION_VIEW: "View Notifications",
   COST_VIEW: "View BOQ and Cost Screens",
   PROCUREMENT_VIEW: "View Procurement, Equipment and Supplier Invoices",
+  MATERIAL_MANAGE: "Manage Material Catalogue",
   DRAWING_VIEW: "View Drawings and Approvals",
   QUALITY_VIEW: "View Inspections, Defects and RFIs",
   READINESS_VIEW: "View Task Readiness",

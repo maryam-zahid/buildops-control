@@ -64,6 +64,9 @@ model User {
   decidedDelays        DelayReport[]       @relation("DelayDecidedBy")
   resolvedDelays       DelayReport[]       @relation("DelayResolvedBy")
 
+  // Module 4 master data
+  createdMaterials     Material[]          @relation("MaterialCreatedBy")
+
   // Indexes
   @@index([role])
   @@index([isActive])
@@ -648,4 +651,31 @@ model DelayCauseLink {
   @@unique([delayId, recordType, recordId])
   @@index([delayId])
   @@map("delay_cause_links")
+}
+
+/* ========================================
+   MODULE 4: MASTER DATA (LIVE)
+   One company-wide list shared by every project. Projects use these
+   records in their BOQ, requests, orders and stock. Records are never
+   deleted; they are marked inactive.
+======================================== */
+
+model Material {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  name        String
+  unit        String
+  category    String
+  isActive    Boolean @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([name, unit])
+  @@index([category])
+  @@index([isActive])
+  @@map("materials")
 }

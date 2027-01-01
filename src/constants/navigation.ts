@@ -129,6 +129,11 @@ const procurementNavigation: NavigationGroup = {
       permission: Permission.PROCUREMENT_VIEW,
     },
     {
+      label: "Materials",
+      href: "/dashboard/procurement/materials",
+      permission: Permission.PROCUREMENT_VIEW,
+    },
+    {
       label: "Suppliers",
       href: "/dashboard/procurement/suppliers",
       permission: Permission.PROCUREMENT_VIEW,
