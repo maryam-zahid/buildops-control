@@ -57,6 +57,8 @@ export const Permission = {
   PROCUREMENT_VIEW: "PROCUREMENT_VIEW",
   // Module 4 (live): company-wide material catalogue
   MATERIAL_MANAGE: "MATERIAL_MANAGE",
+  // Module 4 (live): company-wide supplier register
+  SUPPLIER_MANAGE: "SUPPLIER_MANAGE",
 
   // Module 7: drawings and approvals (frontend on demo data)
   DRAWING_VIEW: "DRAWING_VIEW",
@@ -150,6 +152,7 @@ export const rolePermissions: Readonly<
     Permission.COST_VIEW,
     Permission.PROCUREMENT_VIEW,
     Permission.MATERIAL_MANAGE,
+    Permission.SUPPLIER_MANAGE,
   ],
 
   [Role.ARCHITECT]: [

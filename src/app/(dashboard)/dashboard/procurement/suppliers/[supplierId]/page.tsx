@@ -1,28 +1,44 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+
 import { Permission } from "@/constants/permissions";
-import { PickerDemoPage } from "@/components/layout/demo-page";
-import { SupplierDetail } from "@/components/purchasing/suppliers";
+import { requirePagePermission } from "@/lib/permissions";
+import { getSupplier } from "@/services/suppliers.service";
 
-type Props = {
-  params: Promise<{ supplierId: string }>;
-  searchParams: Promise<Record<string, string | undefined>>;
-};
+import PageContainer from "@/components/layout/page-container";
+import PageHeader from "@/components/layout/page-header";
+import LoadingCard from "@/components/ui/loading-card";
+import { SupplierProfile } from "@/components/masters/supplier-register";
 
-/* R6 Supplier detail with purchase, invoice and rate history. */
-export default function SupplierPage({ params, searchParams }: Props) {
+type Props = { params: Promise<{ supplierId: string }> };
+
+/* R6 Supplier profile (LIVE). Purchase and rate history follow when those modules are live. */
+
+async function SupplierContent({ params }: Props) {
+  await requirePagePermission(Permission.PROCUREMENT_VIEW);
+  const { supplierId } = await params;
+  const supplier = await getSupplier(supplierId);
+
+  if (!supplier) {
+    notFound();
+  }
+
   return (
-    <PickerDemoPage
-      searchParams={searchParams}
-      permissions={[Permission.PROCUREMENT_VIEW]}
-      loadingLabel="Loading supplier..."
-      render={async ({ projectId }) => {
-        const { supplierId } = await params;
+    <div className="space-y-6 desktop:space-y-8">
+      <PageHeader title="Supplier" description="Supplier profile and the materials it supplies." />
+      <SupplierProfile supplier={supplier} />
+    </div>
+  );
+}
 
-        return {
-          title: "Supplier",
-          notice: "Demo supplier record. Purchase and rate history come from this project's demo data.",
-          body: <SupplierDetail key={projectId} projectId={projectId} supplierId={supplierId} />,
-        };
-      }}
-    />
+export default function SupplierPage({ params }: Props) {
+  return (
+    <main className="bg-background">
+      <PageContainer>
+        <Suspense fallback={<LoadingCard label="Loading supplier..." />}>
+          <SupplierContent params={params} />
+        </Suspense>
+      </PageContainer>
+    </main>
   );
 }

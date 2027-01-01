@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 const { prisma } = await import("@/lib/prisma");
 const svc = {
   ...(await import("@/services/materials.service")),
+  ...(await import("@/services/suppliers.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -59,4 +60,48 @@ test("TC-145 materials are edited and deactivated, never deleted; only the offic
 
   as(sup);
   await assert.rejects(svc.getMaterials(), /Forbidden/);
+});
+
+test("TC-146 suppliers list the catalogue materials they supply; inactive materials cannot be added", async () => {
+  as(officer);
+  const supplier = await svc.createSupplier({
+    name: "Bismillah Traders",
+    category: "Cement",
+    city: "Rawalpindi",
+    contactName: "",
+    phone: "0300-5551234",
+    materialIds: [ids.cement, ids.cement],
+  });
+  ids.supplier = supplier.id;
+  assert.equal(supplier.code, "SUP-0001");
+  assert.equal(supplier.contactName, null);
+  assert.deepEqual(supplier.materials.map((m) => m.code), ["MAT-0001"]);
+
+  // Ravi Sand (MAT-0002) was deactivated in TC-145.
+  await assert.rejects(
+    svc.updateSupplier(supplier.id, { name: "Bismillah Traders", category: "Cement", city: "Rawalpindi", contactName: "Asif", phone: "03005551234", materialIds: [ids.cement, ids.sand] }),
+    /Ravi Sand is inactive/
+  );
+  await assert.rejects(svc.createSupplier({ name: "Bismillah Traders", category: "Cement", city: "Isb", contactName: "", phone: "0300-5551234", materialIds: [ids.cement] }), /already exists/);
+  await assert.rejects(svc.createSupplier({ name: "Khan Steel", category: "Steel", city: "Isb", contactName: "", phone: "12345", materialIds: [] }), /mobile number|at least one material/);
+
+  // A material that became inactive after being linked may stay on the supplier.
+  await svc.setMaterialActive(ids.sand, true);
+  await svc.updateSupplier(supplier.id, { name: "Bismillah Traders", category: "Cement", city: "Rawalpindi", contactName: "Asif", phone: "03005551234", materialIds: [ids.cement, ids.sand] });
+  await svc.setMaterialActive(ids.sand, false);
+  const kept = await svc.updateSupplier(supplier.id, { name: "Bismillah Traders", category: "Cement and sand", city: "Rawalpindi", contactName: "Asif", phone: "03005551234", materialIds: [ids.cement, ids.sand] });
+  assert.equal(kept.materials.length, 2);
+  assert.equal(kept.category, "Cement and sand");
+});
+
+test("TC-147 suppliers are deactivated instead of deleted; the PM can only view", async () => {
+  as(officer);
+  await svc.setSupplierActive(ids.supplier, false);
+  as(pm);
+  const [only] = await svc.getSuppliers();
+  assert.equal(only.isActive, false);
+  assert.equal((await svc.getSupplier(ids.supplier))?.name, "Bismillah Traders");
+  await assert.rejects(svc.setSupplierActive(ids.supplier, true), /Forbidden/);
+  assert.equal((await svc.getActiveMaterialOptions()).length, 2); // Ravi Sand inactive
+  assert.equal(await prisma.auditLog.count({ where: { entityType: "Supplier" } }), 4);
 });

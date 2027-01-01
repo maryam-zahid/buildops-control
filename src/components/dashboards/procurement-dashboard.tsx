@@ -35,8 +35,14 @@ const features: DashboardFeature[] = [
     actionLabel: "Open Goods Receipts",
   },
   {
+    title: "Materials",
+    description: "Company-wide material catalogue used by every project.",
+    href: "/dashboard/procurement/materials",
+    actionLabel: "Open Materials",
+  },
+  {
     title: "Suppliers",
-    description: "Supplier register with purchase and rate history.",
+    description: "Company-wide supplier register and the materials each supplier supplies.",
     href: "/dashboard/procurement/suppliers",
     actionLabel: "Open Suppliers",
   },

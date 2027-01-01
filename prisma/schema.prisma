@@ -66,6 +66,7 @@ model User {
 
   // Module 4 master data
   createdMaterials     Material[]          @relation("MaterialCreatedBy")
+  createdSuppliers     Supplier[]          @relation("SupplierCreatedBy")
 
   // Indexes
   @@index([role])
@@ -672,10 +673,46 @@ model Material {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  createdBy User @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy User               @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  suppliers SupplierMaterial[]
 
   @@unique([name, unit])
   @@index([category])
   @@index([isActive])
   @@map("materials")
+}
+
+model Supplier {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  name        String  @unique
+  category    String
+  city        String
+  contactName String?
+  phone       String
+  isActive    Boolean @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User               @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  materials SupplierMaterial[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("suppliers")
+}
+
+// Materials a supplier can supply (used to filter suppliers on orders).
+model SupplierMaterial {
+  supplierId String
+  materialId String
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@id([supplierId, materialId])
+  @@index([materialId])
+  @@map("supplier_materials")
 }
