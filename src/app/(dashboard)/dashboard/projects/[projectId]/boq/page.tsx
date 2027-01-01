@@ -1,60 +1,43 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
-import { Role } from "@/generated/prisma/enums";
-
-import { requirePageProjectAccess } from "@/lib/project-access";
-import { Permission } from "@/constants/permissions";
-import { getProjectById } from "@/services/projects.service";
+import { requireBoqPage } from "@/lib/boq-page-access";
+import { getBoqFormOptions, getProjectBoq } from "@/services/boq.service";
+import { getLatestMaterialRates } from "@/services/rates.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
-import DemoDataNotice from "@/components/demo/demo-data-notice";
-import BoqWorkspace from "@/components/cost/boq-workspace";
+import BoqLive from "@/components/boq/boq-live";
 import CostPageLinks from "@/components/cost/cost-page-links";
 
 type BoqPageProps = {
   params: Promise<{ projectId: string }>;
 };
 
-/* K1 BOQ & Baseline. Real project and access check; BOQ items are demo data. */
+/* K1 BOQ and Baseline (LIVE). */
 
 async function BoqContent({ params }: BoqPageProps) {
   const { projectId } = await params;
+  await requireBoqPage(projectId);
+  const boq = await getProjectBoq(projectId);
 
-  const user = await requirePageProjectAccess(projectId, [
-    Permission.PROJECT_VIEW,
-    Permission.COST_VIEW,
-  ]);
-
-  const project = await getProjectById(projectId);
-
-  if (!project) {
+  if (!boq) {
     notFound();
   }
 
-  // The Project Manager prepares the BOQ; other roles view it.
-  const canEdit = user.role === Role.PROJECT_MANAGER;
+  const [materials, tasks] = boq.canEdit ? await Promise.all([getLatestMaterialRates(), getBoqFormOptions(projectId)]) : [[], []];
 
   return (
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
         title="BOQ and Baseline"
-        description={`${project.name} · bill of quantities with rate analysis. The locked version is the cost baseline.`}
+        description={`${boq.project.name} · bill of quantities with rate analysis. The Client-approved, locked version is the cost baseline.`}
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="Back to Project"
       />
-
       <CostPageLinks projectId={projectId} current="boq" />
-
-      <DemoDataNotice message="Demo BOQ. Changes are shared with Estimated Cost, Versions and Budget Changes until you reload; nothing is saved." />
-
-      <BoqWorkspace
-        projectId={projectId}
-        canEdit={canEdit}
-        approverName={`${user.firstName} ${user.lastName}`}
-      />
+      <BoqLive boq={boq} materials={materials} tasks={tasks} />
     </div>
   );
 }

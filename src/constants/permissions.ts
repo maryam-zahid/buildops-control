@@ -81,6 +81,12 @@ export const Permission = {
   // Module 4 (live): material rate log
   RATE_MANAGE: "RATE_MANAGE",
 
+  // Module 5 (live): Project Manager prepares the BOQ draft
+  BOQ_MANAGE: "BOQ_MANAGE",
+
+  // Module 5 (live): Client approves and locks the BOQ (cost baseline)
+  BOQ_APPROVE: "BOQ_APPROVE",
+
   // Project Manager approvals inbox (frontend on demo data)
   APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
@@ -124,6 +130,7 @@ export const rolePermissions: Readonly<
     Permission.DELAY_MANAGE,
     Permission.EQUIPMENT_ALLOCATE,
     Permission.APPROVAL_VIEW,
+    Permission.BOQ_MANAGE,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -179,6 +186,7 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VIEW,
     Permission.NOTIFICATION_VIEW,
     Permission.DRAWING_VIEW,
+    Permission.BOQ_APPROVE,
   ],
 };
 

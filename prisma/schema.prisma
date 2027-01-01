@@ -72,6 +72,9 @@ model User {
   equipmentAllocations EquipmentAllocation[] @relation("EquipmentAllocatedBy")
   equipmentReleases    EquipmentAllocation[] @relation("EquipmentReleasedBy")
   recordedRates        MaterialRate[]      @relation("MaterialRateRecordedBy")
+  createdBoqVersions   BoqVersion[]        @relation("BoqVersionCreatedBy")
+  submittedBoqVersions BoqVersion[]        @relation("BoqVersionSubmittedBy")
+  decidedBoqVersions   BoqVersion[]        @relation("BoqVersionDecidedBy")
 
   // Indexes
   @@index([role])
@@ -170,6 +173,7 @@ model Project {
   siteIssues   SiteIssue[]
   inspections  Inspection[]
   delays       DelayReport[]
+  boqVersions  BoqVersion[]
 
   @@index([status])
   @@index([clientId])
@@ -299,6 +303,7 @@ model Task {
   inspections  Inspection[]
   delays       DelayReport[]
   equipment    EquipmentAllocation[]
+  boqItems     BoqItem[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -688,6 +693,7 @@ model Material {
   createdBy User               @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   suppliers SupplierMaterial[]
   rates     MaterialRate[]
+  boqLines  BoqRateLine[]
 
   @@unique([name, unit])
   @@index([category])
@@ -833,4 +839,97 @@ model MaterialRate {
 
   @@index([materialId, effectiveDate])
   @@map("material_rates")
+}
+
+/* ========================================
+   MODULE 5: BOQ AND COST BASELINE (LIVE)
+   The PM prepares a draft BOQ, submits it, and the Client approves and
+   locks it (v1 = cost baseline) or asks for changes. After locking,
+   approved budget changes create new locked versions; the previous
+   version is archived. Amounts are whole rupees.
+======================================== */
+
+enum BoqVersionStatus {
+  DRAFT
+  SUBMITTED
+  LOCKED
+  ARCHIVED
+}
+
+model BoqVersion {
+  id            String           @id @default(cuid())
+  projectId     String
+  versionNumber Int
+  status        BoqVersionStatus @default(DRAFT)
+  // Total at submission / lock (items are the source of truth).
+  total         Int              @default(0)
+  createdById   String
+  submittedAt   DateTime?
+  submittedById String?
+  decidedAt     DateTime?
+  decidedById   String?
+  // Client's note when asking for changes.
+  decisionNote  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy   User      @relation("BoqVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy User?     @relation("BoqVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  decidedBy   User?     @relation("BoqVersionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  items       BoqItem[]
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId, status])
+  @@map("boq_versions")
+}
+
+model BoqItem {
+  id              String  @id @default(cuid())
+  versionId       String
+  code            String
+  phase           String
+  description     String
+  unit            String
+  quantity        Float
+  isLumpSum       Boolean @default(false)
+  labourRate      Float   @default(0)
+  otherRate       Float   @default(0)
+  lumpSumMaterial Int     @default(0)
+  lumpSumLabour   Int     @default(0)
+  lumpSumOther    Int     @default(0)
+  // Sum of approved budget changes carried into this version.
+  adjustment      Int     @default(0)
+  // Task this work belongs to (optional).
+  taskId          String?
+  sortOrder       Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  version   BoqVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  task      Task?         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  rateLines BoqRateLine[]
+
+  @@unique([versionId, code])
+  @@index([taskId])
+  @@map("boq_items")
+}
+
+// Rate analysis: material consumption per unit of the BOQ item.
+model BoqRateLine {
+  id                 String @id @default(cuid())
+  itemId             String
+  materialId         String
+  consumptionPerUnit Float
+  wastagePercent     Float  @default(0)
+  // Rate copied from the rate log when the line was saved.
+  rate               Float
+
+  item     BoqItem  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@index([itemId])
+  @@map("boq_rate_lines")
 }

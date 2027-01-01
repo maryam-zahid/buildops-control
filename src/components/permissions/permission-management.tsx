@@ -115,6 +115,8 @@ const permissionLabels: Record<
   DELAY_VIEW: "View Delay Reports",
   DELAY_MANAGE: "Review and Resolve Delays",
   RATE_MANAGE: "Record Material Rates",
+  BOQ_MANAGE: "Prepare the BOQ",
+  BOQ_APPROVE: "Approve and Lock the BOQ",
   APPROVAL_VIEW: "View Approvals Inbox",
 };
 

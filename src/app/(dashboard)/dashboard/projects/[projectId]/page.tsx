@@ -169,10 +169,10 @@ async function ProjectContent({ params }: ProjectPageProps) {
             />
           )}
 
-          {can(Permission.COST_VIEW) && (
+          {(can(Permission.COST_VIEW) || can(Permission.BOQ_APPROVE)) && (
             <DashboardFeatureCard
               title="BOQ and Estimated Cost"
-              description="Bill of quantities with rate analysis, estimated cost, versions and budget changes. Demo data until CostTrace is built."
+              description={user.role === Role.CLIENT ? "Review and approve the BOQ (cost baseline) and see approved budget changes." : "Bill of quantities with rate analysis, estimated cost, versions and budget changes."}
               href={`${base}/boq`}
               actionLabel="Open BOQ"
             />

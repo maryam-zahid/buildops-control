@@ -1,49 +1,35 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
-import { requirePageProjectAccess } from "@/lib/project-access";
-import { Permission } from "@/constants/permissions";
-import { formatNumber } from "@/constants/format";
-import { getProjectById } from "@/services/projects.service";
+import { requireBoqPage } from "@/lib/boq-page-access";
+import { getProjectBoq } from "@/services/boq.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
-import DemoDataNotice from "@/components/demo/demo-data-notice";
 import CostPageLinks from "@/components/cost/cost-page-links";
-import EstimatedCostView from "@/components/cost/estimated-cost-view";
+import BoqSummaryLive from "@/components/boq/boq-summary-live";
 
 type SummaryPageProps = {
   params: Promise<{ projectId: string }>;
 };
 
-/* B1 Estimated Cost. Uses the real project's covered area; the BOQ is demo data. */
+/* B1 Estimated Cost (LIVE), calculated from the BOQ items. */
 
 async function SummaryContent({ params }: SummaryPageProps) {
   const { projectId } = await params;
+  await requireBoqPage(projectId);
+  const boq = await getProjectBoq(projectId);
 
-  await requirePageProjectAccess(projectId, [Permission.PROJECT_VIEW, Permission.COST_VIEW]);
-
-  const project = await getProjectById(projectId);
-
-  if (!project) {
+  if (!boq) {
     notFound();
   }
 
   return (
     <div className="space-y-6 desktop:space-y-8">
-      <PageHeader
-        title="Estimated Cost"
-        description={`${project.name} · ${project.floors} floors · covered area ${formatNumber(project.coveredArea)} sq ft`}
-        backHref={`/dashboard/projects/${projectId}`}
-        backLabel="Back to Project"
-      />
-
+      <PageHeader title="Estimated Cost" description={`${boq.project.name} · totals from the BOQ rate analysis`} backHref={`/dashboard/projects/${projectId}`} backLabel="Back to Project" />
       <CostPageLinks projectId={projectId} current="summary" />
-
-      <DemoDataNotice message="Demo BOQ figures, shared with the BOQ, Versions and Budget Changes screens. Cost per sq ft uses this project's real covered area." />
-
-      <EstimatedCostView projectId={projectId} coveredArea={project.coveredArea} />
+      <BoqSummaryLive boq={boq} />
     </div>
   );
 }
