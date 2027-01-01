@@ -417,3 +417,45 @@ and the Administrator can view. Nothing is deleted: records are deactivated (mat
 - [ ] `npm test` passes 111 tests.
 - [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 51 scenarios.
 - [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.
+
+---
+
+## Part N — BOQ, cost baseline and budget changes (feature/boq-cost-baseline)
+
+Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds `20270102090000_add_material_rates`,
+`20270102091000_add_boq`, `20270102092000_add_budget_changes`).
+
+Accounts: Procurement Officer (PO), PM, Site Supervisor, the project's Client and a second Client (not on the
+project). Project **Ali Residency** is in **Planning**, has the Client linked, the PM, supervisor, client and PO
+as members, a phase with task **Footing PCC**, and materials OPC Cement (bag) and Sand (cft) from Part M.
+
+**Rules used.** The PM prepares the BOQ and submits it; the project's **Client** approves and locks it (cost
+baseline) or requests changes. A project becomes **Active** only when the plan is approved **and** the BOQ is
+locked. After locking, the Site Supervisor or PM raises budget changes; the PM decides; if the new total would be
+more than **10%** above the Client-approved v1, the Client must approve it too. The Client is informed through the
+**Budget Change Summary**; rejected requests are not shown to the Client.
+
+"Automated" names the scenario in `tests/integration/boq-flow.test.mts`. Every **Manual status** is **Pending**.
+
+| TC | Scenario | Steps | Expected result | Automated | Manual status |
+|---|---|---|---|---|---|
+| TC-159 | Rate log | PO → Procurement → Rate Log: cement 1400 (1 Jan), 1600 without note, 1600 with note, 1650; sand 90; PM opens the page | 1600 without note refused ("more than 10% … Add a note"); history shows +14.3% in red; Latest Rates shows cement 1650; PM sees no form | TC-159 | Pending |
+| TC-160 | Prepare the draft BOQ | PM → Project → BOQ and Estimated Cost → Add BOQ Item: FD-01 Foundation PCC 100 cft, cement 0.1 bag, 2% wastage (rate fills 1650), labour 120, other 30, task Footing PCC; EX-01 excavation 1000 cft labour 40 other 10; EW-01 lump sum 50,000 + 20,000; try FD-01 again and code "X1" | Preview and saved FD-01 = PKR 31,830 (material 16,830); EW-01 unit LS = 70,000; duplicate code and bad code refused; status Draft v1; Estimated Cost shows totals, cost per sq ft and the split chart | TC-160 | Pending |
+| TC-161 | Who can edit or see the draft | Supervisor and Client open the BOQ; PM removes EX-01 and adds it again | Supervisor sees items without Add / Edit / Remove; Client sees "The Project Manager is preparing the BOQ" and no items; remove and re-add work for the PM | TC-161 | Pending |
+| TC-162 | Plan approval alone | Set the supervisor on every task, PM approves the plan | Message says the project becomes active when the Client locks the BOQ; project stays **Planning**; overview box shows schedule approved, cost baseline not yet | TC-162 | Pending |
+| TC-163 | Submit, request changes, approve and lock | PM adds FD-09 with no rate → Submit (refused "no rate yet: FD-09"), removes it, submits; PM tries to add an item; Client requests changes without a note, then with "Use 5% wastage on cement"; PM edits FD-01 to 5% and submits again; second Client opens the project; Client chooses Approve and Lock | PM cannot edit while waiting; note required; draft shows the Client's note; second Client gets Access Denied; after locking the message says both baselines are approved and the project is now **Active**; cost baseline PKR 152,325; BOQ cannot be edited any more ("budget change request") | TC-163 | Pending |
+| TC-164 | Old active project | Open an Active project that has no locked BOQ (created before this branch) | Overview and BOQ show **"Cost baseline not approved"**; status stays Active; progress and site work continue; submitting without a linked client says to ask the Administrator | TC-164 | Pending |
+| TC-165 | Change within the limit | Supervisor → Budget Changes: EX-01 −60,000 (refused), 0 (refused), +12,000 "Rock at 6 ft needs a breaker"; Client opens Budget Changes; PM approves | Request BCR-0001 "Waiting for PM"; Client does not see it; after approval Versions show v2 Locked (Budget change BCR-0001) and v1 Archived; BOQ shows v2 PKR 164,325 and EX-01 "Approved budget changes: +12,000" | TC-165 | Pending |
+| TC-166 | PM rejects | PM raises EW-01 +8,000, rejects without a reason, then with "Not in scope"; Client opens Budget Changes | Reason required; BCR-0002 Rejected in "Decided Requests"; the Client never sees it | TC-166 | Pending |
+| TC-167 | Above 10% goes to the Client | Supervisor raises FD-01 +5,000; PM approves (form warns it goes to the Client); second Client tries; Client approves | Status "Waiting for Client"; BOQ stays v2 until the Client approves; then v3 PKR 169,325 | TC-167 | Pending |
+| TC-168 | Budget Change Summary | Raise EW-01 +30,000, PM approves (goes to Client), Client rejects with a note; Client and PM open Budget Changes | Client summary: Approved BOQ v1 152,325, BCR-0001 +12,000 approved by the PM, BCR-0003 +5,000 approved by the Client, current 169,325 (+17,000, +11.2%), Client approval above 167,558; Client does not see BCR-0002 or BCR-0004; PM sees all four | TC-168 | Pending |
+| TC-169 | Client project page | Client opens the project | "BOQ and Estimated Cost" card with approval text; Client can open BOQ, Estimated Cost, Versions and Budget Changes but no other cost screens | — (manual only) | Pending |
+| TC-170 | Audit trail | Admin → Audit Logs after TC-168 | Entries for rates, BOQ items, submission, changes requested, approve and lock, project activated, each budget request and decision, and each new BOQ version | — (manual only) | Pending |
+| TC-171 | Layout | 390 px and 900 px: BOQ item form with 3 material lines, BOQ list, decision forms, Budget Changes, Rate Log | Forms stack; rate lines stay usable; numbers readable; no DEMO notice on these screens; Cost Reports, Costs and Client Billing still show their demo notice | — (manual only) | Pending |
+| TC-172 | Regression | Re-run Part M TC-150 to TC-155 and Part L TC-116/TC-120 on a project activated through TC-163 | Equipment, site issues, readiness and delays behave as before | Part L / M integration scenarios | Pending |
+
+### N-Automated checks
+- [ ] `npm test` passes 117 tests.
+- [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 61 scenarios.
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.
+
