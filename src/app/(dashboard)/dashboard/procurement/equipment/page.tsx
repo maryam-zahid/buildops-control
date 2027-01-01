@@ -1,23 +1,40 @@
-import { Role } from "@/generated/prisma/enums";
+import { Suspense } from "react";
+
 import { Permission } from "@/constants/permissions";
-import { PickerDemoPage } from "@/components/layout/demo-page";
-import EquipmentRegister from "@/components/purchasing/equipment-register";
+import { requirePagePermission } from "@/lib/permissions";
+import { hasEffectivePermission } from "@/lib/permission-resolver";
+import { getEquipmentList } from "@/services/equipment.service";
 
-type Props = { searchParams: Promise<Record<string, string | undefined>> };
+import PageContainer from "@/components/layout/page-container";
+import PageHeader from "@/components/layout/page-header";
+import LoadingCard from "@/components/ui/loading-card";
+import { EquipmentRegister } from "@/components/masters/equipment-register";
 
-/* R8 Equipment Register (demo data). */
-export default function EquipmentPage({ searchParams }: Props) {
+/* R8 Equipment Register: company-wide (LIVE). */
+
+async function EquipmentContent() {
+  const user = await requirePagePermission(Permission.PROCUREMENT_VIEW);
+  const [equipment, canManage] = await Promise.all([
+    getEquipmentList(),
+    hasEffectivePermission(user.role, Permission.EQUIPMENT_MANAGE),
+  ]);
+
   return (
-    <PickerDemoPage
-      searchParams={searchParams}
-      permissions={[Permission.PROCUREMENT_VIEW]}
-      loadingLabel="Loading equipment..."
-      render={({ projectId, role, userName }) => ({
-        title: "Equipment Register",
-        description: "Owned and rented equipment, allocations to tasks and repairs.",
-        notice: "Demo equipment register, used by Task Readiness until you reload. Nothing is saved.",
-        body: <EquipmentRegister key={projectId} projectId={projectId} canManage={role === Role.PROCUREMENT_OFFICER} userName={userName} />,
-      })}
-    />
+    <div className="space-y-6 desktop:space-y-8">
+      <PageHeader title="Equipment Register" description="Owned and rented equipment for the whole company, with breakdowns and repairs." />
+      <EquipmentRegister equipment={equipment} canManage={canManage} />
+    </div>
+  );
+}
+
+export default function EquipmentPage() {
+  return (
+    <main className="bg-background">
+      <PageContainer>
+        <Suspense fallback={<LoadingCard label="Loading equipment..." />}>
+          <EquipmentContent />
+        </Suspense>
+      </PageContainer>
+    </main>
   );
 }

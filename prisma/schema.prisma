@@ -67,6 +67,8 @@ model User {
   // Module 4 master data
   createdMaterials     Material[]          @relation("MaterialCreatedBy")
   createdSuppliers     Supplier[]          @relation("SupplierCreatedBy")
+  createdEquipment     Equipment[]         @relation("EquipmentCreatedBy")
+  equipmentEvents      EquipmentEvent[]    @relation("EquipmentEventRecordedBy")
 
   // Indexes
   @@index([role])
@@ -715,4 +717,58 @@ model SupplierMaterial {
   @@id([supplierId, materialId])
   @@index([materialId])
   @@map("supplier_materials")
+}
+
+enum EquipmentOwnership {
+  OWNED
+  RENTED
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  IN_USE
+  UNDER_REPAIR
+}
+
+enum EquipmentEventType {
+  BREAKDOWN
+  REPAIRED
+}
+
+model Equipment {
+  id          String             @id @default(cuid())
+  code        String             @unique
+  name        String
+  ownership   EquipmentOwnership
+  // Whole rupees per day; required for rented equipment.
+  dailyRent   Int?
+  status      EquipmentStatus    @default(AVAILABLE)
+  isActive    Boolean            @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User             @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events    EquipmentEvent[]
+
+  @@index([status])
+  @@map("equipment")
+}
+
+// Register history: breakdowns and repairs.
+model EquipmentEvent {
+  id           String             @id @default(cuid())
+  equipmentId  String
+  type         EquipmentEventType
+  note         String
+  recordedById String
+
+  createdAt DateTime @default(now())
+
+  equipment  Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  recordedBy User      @relation("EquipmentEventRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, createdAt])
+  @@map("equipment_events")
 }

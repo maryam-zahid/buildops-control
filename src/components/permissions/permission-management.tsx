@@ -107,6 +107,7 @@ const permissionLabels: Record<
   PROCUREMENT_VIEW: "View Procurement, Equipment and Supplier Invoices",
   MATERIAL_MANAGE: "Manage Material Catalogue",
   SUPPLIER_MANAGE: "Manage Supplier Register",
+  EQUIPMENT_MANAGE: "Manage Equipment Register and Repairs",
   DRAWING_VIEW: "View Drawings and Approvals",
   QUALITY_VIEW: "View Inspections, Defects and RFIs",
   READINESS_VIEW: "View Task Readiness",

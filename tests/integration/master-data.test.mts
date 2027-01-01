@@ -9,6 +9,7 @@ const { prisma } = await import("@/lib/prisma");
 const svc = {
   ...(await import("@/services/materials.service")),
   ...(await import("@/services/suppliers.service")),
+  ...(await import("@/services/equipment.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -104,4 +105,41 @@ test("TC-147 suppliers are deactivated instead of deleted; the PM can only view"
   await assert.rejects(svc.setSupplierActive(ids.supplier, true), /Forbidden/);
   assert.equal((await svc.getActiveMaterialOptions()).length, 2); // Ravi Sand inactive
   assert.equal(await prisma.auditLog.count({ where: { entityType: "Supplier" } }), 4);
+});
+
+test("TC-148 equipment register: EQ codes, rent rule, breakdown and repair history", async () => {
+  as(officer);
+  await assert.rejects(svc.createEquipment({ name: "Crane 20 ton", ownership: "RENTED", dailyRent: "" }), /daily rent/);
+  const mixer = await svc.createEquipment({ name: "Concrete mixer", ownership: "OWNED", dailyRent: "" });
+  const crane = await svc.createEquipment({ name: "Crane 20 ton", ownership: "RENTED", dailyRent: "25000" });
+  ids.mixer = mixer.id;
+  ids.crane = crane.id;
+  assert.equal(mixer.code, "EQ-0001");
+  assert.equal(crane.code, "EQ-0002");
+  assert.equal(crane.dailyRent, 25000);
+  assert.equal(mixer.status, "AVAILABLE");
+
+  await assert.rejects(svc.markEquipmentRepaired(mixer.id, { note: "Nothing to fix" }), /Only equipment under repair/);
+  await svc.recordEquipmentBreakdown(mixer.id, { note: "Drum motor burnt in store" });
+  await assert.rejects(svc.recordEquipmentBreakdown(mixer.id, { note: "Again" }), /already under repair|at least 5/);
+  await assert.rejects(svc.setEquipmentActive(mixer.id, false), /only when it is available/);
+  const repaired = await svc.markEquipmentRepaired(mixer.id, { note: "Motor rewound" });
+  assert.equal(repaired.status, "AVAILABLE");
+
+  const detail = await svc.getEquipmentDetail(mixer.id);
+  assert.deepEqual(detail?.events.map((event) => event.type), ["REPAIRED", "BREAKDOWN"]);
+  assert.equal(detail?.events[1].recordedBy, "officer T");
+});
+
+test("TC-149 only the Procurement Officer changes the register; idle equipment can be retired", async () => {
+  as(pm);
+  assert.equal((await svc.getEquipmentList()).length, 2);
+  await assert.rejects(svc.recordEquipmentBreakdown(ids.crane, { note: "Hydraulic leak" }), /Forbidden/);
+  await assert.rejects(svc.createEquipment({ name: "Vibrator", ownership: "OWNED", dailyRent: "" }), /Forbidden/);
+
+  as(officer);
+  const retired = await svc.setEquipmentActive(ids.crane, false);
+  assert.equal(retired.isActive, false);
+  await svc.setEquipmentActive(ids.crane, true);
+  assert.equal(await prisma.auditLog.count({ where: { entityType: "Equipment" } }), 6);
 });
