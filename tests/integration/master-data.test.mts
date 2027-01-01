@@ -10,6 +10,7 @@ const svc = {
   ...(await import("@/services/materials.service")),
   ...(await import("@/services/suppliers.service")),
   ...(await import("@/services/equipment.service")),
+  ...(await import("@/services/tasks.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -21,6 +22,17 @@ const mk = (role: string, n: string) => prisma.user.create({ data: { clerkId: n,
 const officer = await mk("PROCUREMENT_OFFICER", "officer");
 const pm = await mk("PROJECT_MANAGER", "pm");
 const sup = await mk("SITE_SUPERVISOR", "sup");
+const worker = await mk("WORKER", "worker");
+const pm2 = await mk("PROJECT_MANAGER", "pm2");
+const admin = await mk("SYSTEM_ADMIN", "admin");
+
+const mkProject = async (name: string, members: { id: string }[]) => {
+  const project = await prisma.project.create({ data: { name, type: "RESIDENTIAL", location: "Isb", floors: 2, coveredArea: 3000, startDate: new Date("2027-01-04T00:00:00Z"), endDate: new Date("2027-12-31T00:00:00Z"), createdById: admin.id } });
+  for (const u of members) await prisma.projectMember.create({ data: { projectId: project.id, userId: u.id, addedById: admin.id } });
+  return project.id;
+};
+const pA = await mkProject("Ali Residency", [pm, sup, worker]);
+const pB = await mkProject("Bahria Plaza", [pm2]);
 
 const ids: Record<string, string> = {};
 
@@ -142,4 +154,68 @@ test("TC-149 only the Procurement Officer changes the register; idle equipment c
   assert.equal(retired.isActive, false);
   await svc.setEquipmentActive(ids.crane, true);
   assert.equal(await prisma.auditLog.count({ where: { entityType: "Equipment" } }), 6);
+});
+
+const taskFields = (phaseId: string, name: string) => ({ phaseId, name, floor: "", zone: "", priority: "MEDIUM", durationDays: "3", plannedEffort: "3", plannedQuantity: "10", unit: "cum", requiresHoldPoint: "", drawingReference: "" });
+
+test("TC-150 PM allocates equipment to a task; overlapping bookings are refused (FR-10)", async () => {
+  as(pm);
+  const phase = await svc.createPhase(pA, { name: "Foundation" });
+  ids.pour = (await svc.createTask(pA, taskFields(phase.id, "Foundation pour"))).id;
+  ids.walls = (await svc.createTask(pA, taskFields(phase.id, "Plinth walls"))).id;
+  as(pm2);
+  const phaseB = await svc.createPhase(pB, { name: "Basement" });
+  ids.excavation = (await svc.createTask(pB, taskFields(phaseB.id, "Basement excavation"))).id;
+
+  as(pm);
+  await svc.allocateEquipment(pA, ids.pour, { equipmentId: ids.mixer, fromDate: "2027-02-01", toDate: "2027-02-05" });
+  let panel = await svc.getTaskEquipment(pA, ids.pour);
+  assert.equal(panel?.allocations[0].code, "EQ-0001");
+  assert.equal(panel?.allocations[0].status, "IN_USE");
+
+  await assert.rejects(svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.mixer, fromDate: "2027-02-05", toDate: "2027-02-08" }), /busy from 2027-02-01 to 2027-02-05/);
+  await assert.rejects(svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.mixer, fromDate: "2027-02-09", toDate: "2027-02-08" }), /cannot be before/);
+  await svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.mixer, fromDate: "2027-02-06", toDate: "2027-02-08" });
+
+  // A PM only allocates on their own project; supervisors cannot allocate.
+  await assert.rejects(svc.allocateEquipment(pB, ids.excavation, { equipmentId: ids.crane, fromDate: "2027-02-01", toDate: "2027-02-02" }), /do not have access/);
+  as(sup);
+  await assert.rejects(svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.crane, fromDate: "2027-03-01", toDate: "2027-03-02" }), /Forbidden/);
+  panel = await svc.getTaskEquipment(pA, ids.walls);
+  assert.equal(panel?.allocations.length, 1);
+});
+
+test("TC-151 other projects' bookings show only their dates", async () => {
+  as(pm2);
+  const panel = await svc.getTaskEquipment(pB, ids.excavation);
+  const mixer = panel?.options.find((option) => option.code === "EQ-0001");
+  assert.deepEqual(mixer?.busy.map((b) => b.label), ["Another project", "Another project"]);
+  const detail = await svc.getEquipmentDetail(ids.mixer);
+  assert.equal(detail?.bookings[0].taskName, null);
+  assert.equal(detail?.bookings[0].visible, false);
+
+  as(officer);
+  const full = await svc.getEquipmentDetail(ids.mixer);
+  assert.deepEqual(full?.bookings.map((b) => b.taskName).sort(), ["Foundation pour", "Plinth walls"]);
+});
+
+test("TC-152 release keeps history and frees the machine; under repair it cannot be booked", async () => {
+  as(pm);
+  const pourPanel = await svc.getTaskEquipment(pA, ids.pour);
+  await svc.releaseEquipmentAllocation(pA, pourPanel!.allocations[0].id);
+  await assert.rejects(svc.releaseEquipmentAllocation(pA, pourPanel!.allocations[0].id), /already released/);
+  assert.equal((await prisma.equipment.findUnique({ where: { id: ids.mixer } }))?.status, "IN_USE"); // walls booking still open
+
+  const wallsPanel = await svc.getTaskEquipment(pA, ids.walls);
+  await svc.releaseEquipmentAllocation(pA, wallsPanel!.allocations[0].id);
+  assert.equal((await prisma.equipment.findUnique({ where: { id: ids.mixer } }))?.status, "AVAILABLE");
+  assert.equal((await svc.getTaskEquipment(pA, ids.pour))?.allocations[0].releasedBy, "pm T");
+
+  as(officer);
+  await svc.recordEquipmentBreakdown(ids.crane, { note: "Hydraulic leak in yard" });
+  as(pm);
+  assert.equal((await svc.getTaskEquipment(pA, ids.walls))?.options.some((o) => o.code === "EQ-0002"), false);
+  await assert.rejects(svc.allocateEquipment(pA, ids.walls, { equipmentId: ids.crane, fromDate: "2027-03-01", toDate: "2027-03-02" }), /under repair/);
+  as(officer);
+  await svc.markEquipmentRepaired(ids.crane, { note: "Seal replaced" });
 });

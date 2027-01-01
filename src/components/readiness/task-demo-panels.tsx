@@ -10,7 +10,7 @@ import { useProcurementDemo, useProjectRecordsDemo, useReadinessDemo } from "@/c
 import { formatNumber } from "@/constants/format";
 import { formatDate } from "@/constants/project";
 import { getDemoMaterial } from "@/demo/materials";
-import { equipmentStatusColors, equipmentStatusLabels, openPurchaseOrders, stockRows } from "@/demo/procurement";
+import { openPurchaseOrders, stockRows } from "@/demo/procurement";
 import { drawingSummary, getDrawing, inspectionTypeLabels, openDefects, versionStatusColors, versionStatusLabels } from "@/demo/project-records";
 import { checkColors, checkLabels } from "@/demo/readiness";
 import { demoTasks } from "@/demo/tasks";
@@ -19,7 +19,7 @@ import { versionStatus } from "@/lib/project-rules";
 /* Demo tabs on a live task (P6): Materials, Equipment, Drawing,
    Quality and Readiness, shown for the matching sample task. */
 
-export type TaskDemoKind = "materials" | "equipment" | "drawing" | "quality" | "readiness";
+export type TaskDemoKind = "materials" | "drawing" | "quality" | "readiness";
 
 /* Same name → that sample task; otherwise a stable sample from the id. */
 export function sampleTaskFor(taskId: string, taskName: string) {
@@ -70,32 +70,6 @@ export default function TaskDemoPanel({ projectId, taskId, taskName, today, kind
                     <span className={row && row.available >= line.quantity ? "text-success" : "font-semibold text-danger"}>
                       In stock {formatNumber(row?.available ?? 0)}
                     </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      )}
-
-      {kind === "equipment" && (
-        <Card>
-          <CardHeader title="Equipment" actions={<LinkButton href={`/dashboard/procurement/equipment?project=${projectId}`} size="small" variant="secondary">Register</LinkButton>} />
-          {task.equipmentCodes.length === 0 ? (
-            <p className="text-sm text-muted">No equipment is needed.</p>
-          ) : (
-            <ul className="divide-y divide-border text-sm">
-              {task.equipmentCodes.map((code) => {
-                const item = procurement.equipment.find((candidate) => candidate.code === code);
-                const allocation = item?.allocations.find((entry) => !entry.releasedOn);
-
-                return (
-                  <li key={code} className="flex justify-between gap-3 py-3 first:pt-0">
-                    <span>
-                      <span className="font-semibold">{code}</span> {item?.name}
-                      {allocation && <span className="block text-muted">Allocated to {allocation.taskName} until {formatDate(allocation.to)}</span>}
-                    </span>
-                    {item && <StatusText label={equipmentStatusLabels[item.status]} colorClass={equipmentStatusColors[item.status]} />}
                   </li>
                 );
               })}

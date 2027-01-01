@@ -34,3 +34,11 @@ test("allocations may not overlap open allocations and need a valid range", () =
   assert.match(allocationErrors({ status: "AVAILABLE", fromDate: "2027-01-12", toDate: "2027-01-11", openAllocations: [] }).toDate, /cannot be before/);
   assert.match(allocationErrors({ status: "UNDER_REPAIR", fromDate: "2027-01-20", toDate: "2027-01-21", openAllocations: open }).equipmentId, /under repair/);
 });
+
+test("equipment cannot be allocated to completed projects or tasks", async () => {
+  const { taskAllocationError } = await import("../src/lib/equipment.ts");
+  assert.equal(taskAllocationError("PLANNING", "NOT_STARTED"), null);
+  assert.equal(taskAllocationError("ACTIVE", "IN_PROGRESS"), null);
+  assert.match(taskAllocationError("COMPLETED", "IN_PROGRESS"), /project is completed/);
+  assert.match(taskAllocationError("ACTIVE", "COMPLETED"), /task is completed/);
+});

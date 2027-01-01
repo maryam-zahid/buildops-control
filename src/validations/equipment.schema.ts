@@ -30,3 +30,9 @@ export const equipmentNoteSchema = z.object({
     .min(5, "Write a short note (at least 5 characters).")
     .max(500, "The note cannot exceed 500 characters."),
 });
+
+export const equipmentAllocationSchema = z.object({
+  equipmentId: z.string().trim().min(1, "Choose the equipment."),
+  fromDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Select the start date."),
+  toDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Select the end date."),
+});

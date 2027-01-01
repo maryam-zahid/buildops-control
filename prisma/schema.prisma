@@ -69,6 +69,8 @@ model User {
   createdSuppliers     Supplier[]          @relation("SupplierCreatedBy")
   createdEquipment     Equipment[]         @relation("EquipmentCreatedBy")
   equipmentEvents      EquipmentEvent[]    @relation("EquipmentEventRecordedBy")
+  equipmentAllocations EquipmentAllocation[] @relation("EquipmentAllocatedBy")
+  equipmentReleases    EquipmentAllocation[] @relation("EquipmentReleasedBy")
 
   // Indexes
   @@index([role])
@@ -295,6 +297,7 @@ model Task {
   siteIssues   SiteIssue[]
   inspections  Inspection[]
   delays       DelayReport[]
+  equipment    EquipmentAllocation[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -749,8 +752,9 @@ model Equipment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  createdBy User             @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  events    EquipmentEvent[]
+  createdBy   User                  @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events      EquipmentEvent[]
+  allocations EquipmentAllocation[]
 
   @@index([status])
   @@map("equipment")
@@ -771,4 +775,28 @@ model EquipmentEvent {
 
   @@index([equipmentId, createdAt])
   @@map("equipment_events")
+}
+
+// FR-10: a machine booked for a task between two dates (inclusive).
+// Released allocations are kept as history.
+model EquipmentAllocation {
+  id            String    @id @default(cuid())
+  equipmentId   String
+  taskId        String
+  fromDate      DateTime  @db.Date
+  toDate        DateTime  @db.Date
+  allocatedById String
+  releasedAt    DateTime?
+  releasedById  String?
+
+  createdAt DateTime @default(now())
+
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  allocatedBy User      @relation("EquipmentAllocatedBy", fields: [allocatedById], references: [id], onDelete: Restrict)
+  releasedBy  User?     @relation("EquipmentReleasedBy", fields: [releasedById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, releasedAt])
+  @@index([taskId])
+  @@map("equipment_allocations")
 }

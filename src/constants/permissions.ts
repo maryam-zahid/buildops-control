@@ -61,6 +61,8 @@ export const Permission = {
   SUPPLIER_MANAGE: "SUPPLIER_MANAGE",
   // Module 4 (live): equipment register, breakdowns and repairs
   EQUIPMENT_MANAGE: "EQUIPMENT_MANAGE",
+  // Module 2/4 (live): allocate and release equipment on project tasks (FR-10)
+  EQUIPMENT_ALLOCATE: "EQUIPMENT_ALLOCATE",
 
   // Module 7: drawings and approvals (frontend on demo data)
   DRAWING_VIEW: "DRAWING_VIEW",
@@ -117,6 +119,7 @@ export const rolePermissions: Readonly<
     Permission.READINESS_VIEW,
     Permission.DELAY_VIEW,
     Permission.DELAY_MANAGE,
+    Permission.EQUIPMENT_ALLOCATE,
     Permission.APPROVAL_VIEW,
   ],
 

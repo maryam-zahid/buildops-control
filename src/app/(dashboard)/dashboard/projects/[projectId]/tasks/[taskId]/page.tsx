@@ -10,6 +10,7 @@ import {
 } from "@/services/tasks.service";
 import { getHoldPointPanel } from "@/services/inspections.service";
 import { getTaskReadiness } from "@/services/readiness.service";
+import { getTaskEquipment } from "@/services/equipment.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -20,6 +21,7 @@ import ProgressBar from "@/components/ui/progress-bar";
 import StatusText from "@/components/ui/status-text";
 import DependencyManager from "@/components/tasks/dependency-manager";
 import TaskTeamManager from "@/components/tasks/task-team-manager";
+import TaskEquipmentManager from "@/components/tasks/task-equipment-manager";
 import PhotoGallery from "@/components/site/photo-gallery";
 import TaskTabs from "@/components/tasks/task-tabs";
 import HoldPointPanel from "@/components/tasks/hold-point-panel";
@@ -43,7 +45,6 @@ import {
 
 const demoTabs: { key: TaskDemoKind; label: string }[] = [
   { key: "materials", label: "Materials" },
-  { key: "equipment", label: "Equipment" },
   { key: "drawing", label: "Drawing" },
   { key: "quality", label: "Quality" },
 ];
@@ -57,15 +58,16 @@ async function TaskContent({ params }: TaskPageProps) {
 
   const user = await requirePageProjectAccess(projectId, Permission.TASK_VIEW);
 
-  const [task, options, permissions, holdPoint, readiness] = await Promise.all([
+  const [task, options, permissions, holdPoint, readiness, equipment] = await Promise.all([
     getTaskDetails(projectId, taskId),
     getTaskManagementOptions(projectId, taskId),
     getEffectivePermissions(user.role),
     getHoldPointPanel(projectId, taskId),
     getTaskReadiness(projectId, taskId),
+    getTaskEquipment(projectId, taskId),
   ]);
 
-  if (!task) {
+  if (!task || !equipment) {
     notFound();
   }
 
@@ -199,6 +201,7 @@ async function TaskContent({ params }: TaskPageProps) {
             key: "team",
             label: "Team",
             content: (
+      <>
       <TaskTeamManager
         projectId={projectId}
         taskId={taskId}
@@ -210,6 +213,15 @@ async function TaskContent({ params }: TaskPageProps) {
         canSetSupervisor={canManage}
         canAssignWorkers={canAssignWorkers}
       />
+      <div className="mt-6">
+        <TaskEquipmentManager
+          projectId={projectId}
+          taskId={taskId}
+          panel={equipment}
+          canAllocate={permissions.includes(Permission.EQUIPMENT_ALLOCATE) && task.status !== "COMPLETED"}
+        />
+      </div>
+      </>
 
             ),
           },

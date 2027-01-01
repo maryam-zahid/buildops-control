@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -23,6 +24,7 @@ import StatusText from "@/components/ui/status-text";
 import { equipmentStatusColors, equipmentStatusLabels } from "@/components/masters/equipment-labels";
 
 import { formatPKR } from "@/constants/format";
+import { formatDate } from "@/constants/project";
 
 import type { ActionState } from "@/types/action.types";
 import type { EquipmentDetail, EquipmentItem } from "@/types/master-data.types";
@@ -290,6 +292,37 @@ export function EquipmentProfile({ equipment, canManage }: { equipment: Equipmen
           action={markEquipmentRepairedAction.bind(null, equipment.id)}
         />
       )}
+
+      <Card>
+        <CardHeader title="Task Bookings" description="Allocations made by Project Managers on task pages." />
+        {equipment.bookings.length === 0 ? (
+          <p className="text-sm text-muted">This equipment has not been allocated to any task.</p>
+        ) : (
+          <ul className="divide-y divide-border text-sm">
+            {equipment.bookings.map((booking) => (
+              <li key={booking.id} className="flex flex-col gap-1 py-3 first:pt-0 tablet:flex-row tablet:justify-between">
+                <span>
+                  {booking.visible && booking.projectId && booking.taskId ? (
+                    <Link className="font-semibold underline-offset-2 hover:underline" href={`/dashboard/projects/${booking.projectId}/tasks/${booking.taskId}`}>
+                      {booking.taskName}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">Another project</span>
+                  )}
+                  {booking.projectName && <span className="text-muted"> · {booking.projectName}</span>}
+                  <span className="block text-muted">
+                    {formatDate(booking.fromDate)} to {formatDate(booking.toDate)}
+                    {booking.allocatedBy && ` · allocated by ${booking.allocatedBy}`}
+                  </span>
+                </span>
+                <span className={booking.releasedAt ? "text-muted" : "font-semibold text-info"}>
+                  {booking.releasedAt ? `Released ${formatDate(booking.releasedAt)}` : "Booked"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card>
         <CardHeader title="Breakdown and Repair History" />

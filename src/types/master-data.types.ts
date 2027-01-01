@@ -46,4 +46,48 @@ export type EquipmentHistoryEntry = {
 
 export type EquipmentDetail = EquipmentItem & {
   events: EquipmentHistoryEntry[];
+  bookings: EquipmentBooking[];
+};
+
+/* A booking shown on the register. Bookings on projects the viewer
+   cannot see show only their dates. */
+export type EquipmentBooking = {
+  id: string;
+  fromDate: string;
+  toDate: string;
+  releasedAt: string | null;
+  visible: boolean;
+  projectId: string | null;
+  projectName: string | null;
+  taskId: string | null;
+  taskName: string | null;
+  allocatedBy: string | null;
+};
+
+export type TaskEquipmentAllocation = {
+  id: string;
+  equipmentId: string;
+  code: string;
+  name: string;
+  status: EquipmentStatusValue;
+  fromDate: string;
+  toDate: string;
+  releasedAt: string | null;
+  allocatedBy: string;
+  releasedBy: string | null;
+};
+
+export type EquipmentOption = {
+  id: string;
+  code: string;
+  name: string;
+  status: EquipmentStatusValue;
+  busy: { fromDate: string; toDate: string; label: string }[];
+};
+
+export type TaskEquipmentPanel = {
+  allocations: TaskEquipmentAllocation[];
+  options: EquipmentOption[];
+  defaultFrom: string | null;
+  defaultTo: string | null;
 };

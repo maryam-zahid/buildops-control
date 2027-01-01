@@ -69,3 +69,15 @@ export function allocationErrors(input: {
 
   return errors;
 }
+
+export function taskAllocationError(projectStatus: string, taskStatus: string): string | null {
+  if (projectStatus === "COMPLETED") {
+    return "This project is completed, so equipment can no longer be allocated.";
+  }
+
+  if (taskStatus === "COMPLETED") {
+    return "This task is completed, so equipment can no longer be allocated to it.";
+  }
+
+  return null;
+}

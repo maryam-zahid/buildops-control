@@ -108,6 +108,7 @@ const permissionLabels: Record<
   MATERIAL_MANAGE: "Manage Material Catalogue",
   SUPPLIER_MANAGE: "Manage Supplier Register",
   EQUIPMENT_MANAGE: "Manage Equipment Register and Repairs",
+  EQUIPMENT_ALLOCATE: "Allocate Equipment to Tasks",
   DRAWING_VIEW: "View Drawings and Approvals",
   QUALITY_VIEW: "View Inspections, Defects and RFIs",
   READINESS_VIEW: "View Task Readiness",

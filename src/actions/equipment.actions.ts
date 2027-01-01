@@ -6,9 +6,11 @@ import { toActionState } from "@/lib/action-errors";
 import { formFields } from "@/lib/form-data";
 
 import {
+  allocateEquipment,
   createEquipment,
   markEquipmentRepaired,
   recordEquipmentBreakdown,
+  releaseEquipmentAllocation,
   setEquipmentActive,
   updateEquipment,
 } from "@/services/equipment.service";
@@ -85,5 +87,34 @@ export async function markEquipmentRepairedAction(
     };
   } catch (error) {
     return toActionState(error, "Unable to mark the equipment repaired.");
+  }
+}
+
+export async function allocateEquipmentAction(
+  projectId: string,
+  taskId: string,
+  _previousState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  try {
+    const result = await allocateEquipment(projectId, taskId, formFields(formData, ["equipmentId", "fromDate", "toDate"]));
+
+    revalidateEquipment();
+
+    return { success: true, message: `${result.code} ${result.name} allocated to ${result.taskName}.` };
+  } catch (error) {
+    return toActionState(error, "Unable to allocate the equipment.");
+  }
+}
+
+export async function releaseEquipmentAction(projectId: string, allocationId: string): Promise<ActionState> {
+  try {
+    const result = await releaseEquipmentAllocation(projectId, allocationId);
+
+    revalidateEquipment();
+
+    return { success: true, message: `${result.code} released from ${result.taskName}.` };
+  } catch (error) {
+    return toActionState(error, "Unable to release the equipment.");
   }
 }
