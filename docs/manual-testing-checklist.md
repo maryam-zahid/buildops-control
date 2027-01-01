@@ -375,3 +375,45 @@ same rule through the services and PostgreSQL. **Manual status** is the browser 
 - [ ] `npm test` passes 106 tests.
 - [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 39 scenarios.
 - [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.
+
+---
+
+## Part M — Master data and equipment (feature/masters-equipment)
+
+Run `npx prisma migrate deploy --config ./prisma7.config.ts` first (adds `20270101090000_add_materials`,
+`20270101091000_add_suppliers`, `20270101092000_add_equipment`, `20270101093000_add_equipment_allocations`,
+`20270101094000_link_equipment_site_issues`).
+
+Accounts: Procurement Officer (PO), PM-A (member of project A only), PM-B (member of project B only), the Site
+Supervisor and a Worker on project A. Project A is **Active** with tasks Foundation pour and Plinth walls (supervisor
+set on Plinth walls); project B is in **Planning** with the task Basement excavation.
+
+Materials, suppliers and equipment are **one list for the whole company**. Only the PO adds or changes them; the PM
+and the Administrator can view. Nothing is deleted: records are deactivated (materials, suppliers) or retired
+(equipment).
+
+"Automated" names the scenario in `tests/integration/master-data.test.mts`. Every **Manual status** is
+**Pending** because the browser tests have not been run yet.
+
+| TC | Scenario | Steps | Expected result | Automated | Manual status |
+|---|---|---|---|---|---|
+| TC-144 | Add materials | PO → Procurement → Materials → Add OPC Cement (bag, Cement), Sand (cft), then OPC Cement (bag) again, then OPC Cement (kg); try name "X" | Codes MAT-0001, MAT-0002, MAT-0003; duplicate name + unit refused "already exists"; short name refused; audit log shows "Added material MAT-0001 OPC Cement (bag)" | TC-144 | Pending |
+| TC-145 | Edit, deactivate, view-only roles | PO edits Sand to Ravi Sand, Deactivate; PM-A opens Materials; supervisor opens `/dashboard/procurement/materials` | Code unchanged; inactive shown last as Inactive; PM-A sees the list without the form or buttons; supervisor gets Access Denied | TC-145 | Pending |
+| TC-146 | Add a supplier | PO → Suppliers → Add Bismillah Traders (Rawalpindi, 0300-5551234, OPC Cement); add it again; add one with phone 12345 and no material | SUP-0001 with OPC Cement; duplicate name refused; "Enter a mobile number like 0300-5551234." and "Choose at least one material." | TC-146 | Pending |
+| TC-147 | Supplier materials and deactivation | Edit SUP-0001 and try to tick the inactive Ravi Sand (edit the form), then deactivate the supplier; PM-A opens the supplier | Inactive material refused; supplier shows Inactive; profile lists materials and says purchase and rate history are not live yet; PM-A has no Edit or Deactivate | TC-147 | Pending |
+| TC-148 | Equipment register | PO → Equipment → Add Concrete mixer (Owned) and Crane 20 ton (Rented, no rent, then 25000); open the mixer → Report Breakdown "Drum motor burnt in store" → Mark Repaired "Motor rewound" | Rented without rent refused; EQ-0001 / EQ-0002; mixer Under repair then Available; history shows Repaired and Breakdown with PO's name; retire is refused while under repair | TC-148 | Pending |
+| TC-149 | Register permissions and retire | PM-A opens an equipment record; PO retires the crane and returns it to service | PM-A has no forms; retired crane shows Retired and leaves the allocation list until returned | TC-149 | Pending |
+| TC-150 | Allocate equipment to a task (FR-10) | PM-A → project A → Foundation pour → Team → Assign Equipment: mixer 1–5 Feb; Plinth walls: mixer 5–8 Feb, then 9–8 Feb, then 6–8 Feb; supervisor opens the same tab | Allocation listed with dates and "allocated by"; overlap refused "busy from 2027-02-01 to 2027-02-05"; end before start refused; 6–8 Feb saved; mixer status In use; supervisor sees the list but no Assign or Release; the old demo Equipment tab is gone | TC-150 | Pending |
+| TC-151 | Other projects see dates only | PM-B → project B → Basement excavation → Team → choose the mixer; PM-B opens the mixer record; PO opens it | PM-B sees "is already booked: … Another project" and Task Bookings as "Another project" without task or PM names; PO sees both task names with links | TC-151 | Pending |
+| TC-152 | Release and repair rules | PM-A releases the mixer from Foundation pour, then from Plinth walls; PO reports a crane breakdown; PM-A opens Assign Equipment | After the first release the mixer stays In use, after the second it is Available; released rows stay under "Released equipment" with who released; the crane (under repair) is not in the list | TC-152 | Pending |
+| TC-153 | Supervisor reports a breakdown on an allocated machine | PM-A allocates the mixer to Plinth walls; supervisor → Issue and Delay Reports → Equipment breakdown → Plinth walls | Equipment list shows "EQ-0001 Concrete mixer" and "Other equipment (not in the register)"; after saving, message says the mixer is now under repair; register history shows a Breakdown by the supervisor with the issue code; choosing Other asks for a name (e.g. Vibrator V-02) and does not touch the register; Task Readiness of Plinth walls shows the issue as a warning | TC-153 | Pending |
+| TC-154 | Repaired, issues stay open | PO → mixer → Mark Repaired "False alarm: belt was loose" | Message: back in use and "2 site issues are still open"; the supervisor still sees them and resolves one with a note | TC-154 | Pending |
+| TC-155 | Officer breakdown raises site issues | PM-A books the crane on Plinth walls, PM-B on Basement excavation; PO reports the crane broken | Message lists the new issue on Plinth walls only (project B is in planning); the supervisor sees it in Issue and Delay Reports, reported by the PO, description starting "EQ-0002 Crane 20 ton broke down" | TC-155 | Pending |
+| TC-156 | Breakdown leads to a delay report | After TC-153, supervisor → Report a Delay on Plinth walls | The open Equipment breakdown issue is offered as a related record (existing Module 9 behaviour) | — (manual only) | Pending |
+| TC-157 | Screens and layout | 390 px and 900 px: Materials, Suppliers, Equipment list and detail, Task Details Team tab; Procurement dashboard | Forms stack and stay usable; filters and result counts work; dashboard shows Materials, Suppliers and Equipment cards; no DEMO notice on these three screens; Stock, MR, PO, GRN and Rate Log still show their demo notice | — (manual only) | Pending |
+| TC-158 | Regression | Re-run Part L TC-116 (site issue warning) and TC-120 (delay suggestions) and Part K site issues | Site issues without equipment behave as before; readiness and delay screens unchanged | Part K / L integration scenarios | Pending |
+
+### M-Automated checks
+- [ ] `npm test` passes 111 tests.
+- [ ] `npm run test:integration` (database name ending in `_test`, migrations applied) passes 51 scenarios.
+- [ ] `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate --config ./prisma7.config.ts` and `npm run build` finish without errors.

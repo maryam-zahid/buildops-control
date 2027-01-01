@@ -64,6 +64,14 @@ model User {
   decidedDelays        DelayReport[]       @relation("DelayDecidedBy")
   resolvedDelays       DelayReport[]       @relation("DelayResolvedBy")
 
+  // Module 4 master data
+  createdMaterials     Material[]          @relation("MaterialCreatedBy")
+  createdSuppliers     Supplier[]          @relation("SupplierCreatedBy")
+  createdEquipment     Equipment[]         @relation("EquipmentCreatedBy")
+  equipmentEvents      EquipmentEvent[]    @relation("EquipmentEventRecordedBy")
+  equipmentAllocations EquipmentAllocation[] @relation("EquipmentAllocatedBy")
+  equipmentReleases    EquipmentAllocation[] @relation("EquipmentReleasedBy")
+
   // Indexes
   @@index([role])
   @@index([isActive])
@@ -289,6 +297,7 @@ model Task {
   siteIssues   SiteIssue[]
   inspections  Inspection[]
   delays       DelayReport[]
+  equipment    EquipmentAllocation[]
 
   @@index([projectId])
   @@index([phaseId])
@@ -434,6 +443,9 @@ model SiteIssue {
   type               SiteIssueType
   description        String
   equipmentName      String?
+  // Register machine named in an equipment breakdown (optional: small
+  // tools that are not in the register are named in equipmentName only).
+  equipmentId        String?
   estimatedDelayDays Int?
   status             SiteIssueStatus @default(OPEN)
   reportedById       String
@@ -444,16 +456,19 @@ model SiteIssue {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project    Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  task       Task?   @relation(fields: [taskId], references: [id], onDelete: Restrict)
-  reportedBy User    @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
-  resolvedBy User?   @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
-  delays     DelayReport[]
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task            Task?            @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  reportedBy      User             @relation("SiteIssueReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  resolvedBy      User?            @relation("SiteIssueResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+  equipment       Equipment?       @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  delays          DelayReport[]
+  equipmentEvents EquipmentEvent[]
 
   @@unique([projectId, code])
   @@index([taskId])
   @@index([status])
   @@index([reportedById])
+  @@index([equipmentId])
   @@map("site_issues")
 }
 
@@ -648,4 +663,150 @@ model DelayCauseLink {
   @@unique([delayId, recordType, recordId])
   @@index([delayId])
   @@map("delay_cause_links")
+}
+
+/* ========================================
+   MODULE 4: MASTER DATA (LIVE)
+   One company-wide list shared by every project. Projects use these
+   records in their BOQ, requests, orders and stock. Records are never
+   deleted; they are marked inactive.
+======================================== */
+
+model Material {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  name        String
+  unit        String
+  category    String
+  isActive    Boolean @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User               @relation("MaterialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  suppliers SupplierMaterial[]
+
+  @@unique([name, unit])
+  @@index([category])
+  @@index([isActive])
+  @@map("materials")
+}
+
+model Supplier {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  name        String  @unique
+  category    String
+  city        String
+  contactName String?
+  phone       String
+  isActive    Boolean @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User               @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  materials SupplierMaterial[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("suppliers")
+}
+
+// Materials a supplier can supply (used to filter suppliers on orders).
+model SupplierMaterial {
+  supplierId String
+  materialId String
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@id([supplierId, materialId])
+  @@index([materialId])
+  @@map("supplier_materials")
+}
+
+enum EquipmentOwnership {
+  OWNED
+  RENTED
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  IN_USE
+  UNDER_REPAIR
+}
+
+enum EquipmentEventType {
+  BREAKDOWN
+  REPAIRED
+}
+
+model Equipment {
+  id          String             @id @default(cuid())
+  code        String             @unique
+  name        String
+  ownership   EquipmentOwnership
+  // Whole rupees per day; required for rented equipment.
+  dailyRent   Int?
+  status      EquipmentStatus    @default(AVAILABLE)
+  isActive    Boolean            @default(true)
+  createdById String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy   User                  @relation("EquipmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events      EquipmentEvent[]
+  allocations EquipmentAllocation[]
+  siteIssues  SiteIssue[]
+
+  @@index([status])
+  @@map("equipment")
+}
+
+// Register history: breakdowns and repairs.
+model EquipmentEvent {
+  id           String             @id @default(cuid())
+  equipmentId  String
+  type         EquipmentEventType
+  note         String
+  recordedById String
+  // Set when the breakdown came from a site issue reported on a task.
+  siteIssueId  String?
+
+  createdAt DateTime @default(now())
+
+  equipment  Equipment  @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  recordedBy User       @relation("EquipmentEventRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  siteIssue  SiteIssue? @relation(fields: [siteIssueId], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, createdAt])
+  @@map("equipment_events")
+}
+
+// FR-10: a machine booked for a task between two dates (inclusive).
+// Released allocations are kept as history.
+model EquipmentAllocation {
+  id            String    @id @default(cuid())
+  equipmentId   String
+  taskId        String
+  fromDate      DateTime  @db.Date
+  toDate        DateTime  @db.Date
+  allocatedById String
+  releasedAt    DateTime?
+  releasedById  String?
+
+  createdAt DateTime @default(now())
+
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  allocatedBy User      @relation("EquipmentAllocatedBy", fields: [allocatedById], references: [id], onDelete: Restrict)
+  releasedBy  User?     @relation("EquipmentReleasedBy", fields: [releasedById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId, releasedAt])
+  @@index([taskId])
+  @@map("equipment_allocations")
 }

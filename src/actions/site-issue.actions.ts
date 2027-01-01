@@ -26,15 +26,20 @@ export async function reportSiteIssueAction(
         "type",
         "description",
         "equipmentName",
+        "equipmentId",
         "estimatedDelayDays",
       ])
     );
 
     revalidateIssues();
 
+    revalidatePath("/dashboard/procurement/equipment", "layout");
+
     return {
       success: true,
-      message: `${issue.code} reported. The task's supervisor and the Project Manager can see it now.`,
+      message: issue.equipmentUnderRepair
+        ? `${issue.code} reported. ${issue.equipmentName} is now under repair in the Equipment Register.`
+        : `${issue.code} reported. The task's supervisor and the Project Manager can see it now.`,
     };
   } catch (error) {
     return toActionState(error, "Unable to report the issue.");

@@ -24,3 +24,8 @@ export function maxDate(a: string, b: string) {
 export function shortDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
+
+/* A @db.Date value as YYYY-MM-DD. */
+export function toDateInput(value: Date) {
+  return value.toISOString().slice(0, 10);
+}

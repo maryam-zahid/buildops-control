@@ -37,4 +37,6 @@ export type IssueTaskOption = {
   id: string;
   name: string;
   projectName: string;
+  /* Register machines currently allocated to the task. */
+  equipment?: { id: string; label: string }[];
 };

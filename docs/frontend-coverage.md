@@ -44,7 +44,7 @@ Routes are relative to `/dashboard`.
 | P3 | M2 | Project Setup | Admin, PM | `/projects/create`, `/[id]/edit` | Live | Validated form |
 | P4 | M2/M7 | Client Requirements | PM edits; members view | `/projects/[id]/requirements` | Live | Revisions |
 | P5 | M2 | WBS & Task List | PM, members | `/projects/[id]/tasks` | **Live** | Readiness column from the live engine (first reason on hover) |
-| P6 | M2 | Task Details | PM, Supervisor, Admin | `/projects/[id]/tasks/[taskId]` | Live + demo | Tabs: Overview (with hold-point inspection), Dependencies, Team, Progress, **Readiness** (live); Materials, Equipment, Drawing, Quality (demo) |
+| P6 | M2 | Task Details | PM, Supervisor, Admin | `/projects/[id]/tasks/[taskId]` | Live + demo | Tabs: Overview (with hold-point inspection), Dependencies, Team (**with live Equipment allocation, FR-10**), Progress, **Readiness** (live); Materials, Drawing, Quality (demo) |
 | P7 | M2 | Gantt Chart | PM, members | `/projects/[id]/schedule` | Live | **Week / Month zoom** |
 | P8 | M3 | Progress Dashboard | PM, Admin, Client | `/projects/[id]/progress` | Live + demo | Zone grid and phase → task drill-down (live, grouped in the browser); confirmed delays (demo) |
 | P9 | M4/M5/M7 | Approvals | PM decides; Admin views | `/approvals` | Demo | Tabs MR / matched invoices / budget changes / drawings; approve, reject with required reason |
@@ -63,9 +63,10 @@ Routes are relative to `/dashboard`.
 | R3 | M4 | Material Requests | Procurement; PM approves in P9 | `/procurement/material-requests…` | Demo | Create PO from approved MR (now enabled) |
 | R4 | M4 | Purchase Orders | Procurement; PM views | `/procurement/purchase-orders`, `/new`, `/[poId]` | Demo | List, filters; create from MR with suggested rates; DRAFT → ISSUED → PARTIALLY_RECEIVED → RECEIVED / CANCELLED; print preview |
 | R5 | M4 | Goods Receipts | Procurement | `/procurement/goods-receipts`, `/new` | Demo | Accepted + rejected ≤ outstanding; rejection reason; updates PO and stock |
-| R6 | M4 | Suppliers | Procurement | `/procurement/suppliers`, `/[supplierId]` | Demo | Category filter, add/edit dialog, purchase/rate/invoice history |
+| R0 | M4 | Materials | Procurement manages; PM views | `/procurement/materials` | **Live** | Company-wide catalogue (MAT codes), add / edit / deactivate, filters |
+| R6 | M4 | Suppliers | Procurement manages; PM views | `/procurement/suppliers`, `/[supplierId]` | **Live** | Company-wide register (SUP codes), materials supplied, add / edit / deactivate; purchase and rate history say "not live yet" |
 | R7 | M4 | Rate Log | Procurement; PM views | `/procurement/rates` | Demo | Material selector, trend chart, add rate, > 10% warning with note |
-| R8 | M4 | Equipment Register | Procurement | `/procurement/equipment` | Demo | Add, allocate, release, breakdown, repaired; history |
+| R8 | M4 | Equipment Register | Procurement manages; PM views | `/procurement/equipment`, `/[equipmentId]` | **Live** | Company-wide (EQ codes), owned / rented with daily rent, breakdown and repair with history, task bookings (other projects show dates only), retire |
 | AR1 | M7 | Architect Dashboard | Architect | `/` | Demo | Changes requested, versions under review (whose approval), assigned RFIs with age |
 | AR2 | M7 | Requirements (view) | Architect | `/projects/[id]/requirements` | Live | Read-only presentation, dashboard link, Open Drawings |
 | AR3 | M7 | Drawings | Architect adds; PM, Client, members view | `/projects/[id]/drawings` | Demo | Discipline/status filters, add drawing |
@@ -247,3 +248,32 @@ New permission: `DELAY_MANAGE` (Project Manager). `DELAY_VIEW` is now also given
 6 (RFIs) and 7 (drawing approval). Until then readiness results cover the live checks only and say so on screen.
 
 Manual browser tests TC-114 to TC-143 are listed in `docs/manual-testing-checklist.md` Part L and are **pending**.
+
+## Stage 1: Master data and equipment (feature/masters-equipment)
+
+Base: `6938026` (origin/main). Company-wide lists for materials, suppliers and equipment; BOQ, material requests,
+purchase orders, stock and cost stay project-wise (later stages).
+
+| Area | Live now | Still demo |
+|---|---|---|
+| Materials (R0, new) | Catalogue with MAT codes, unit list, category; name + unit unique; deactivate instead of delete | Stock, material requests, rate log keep their own demo materials |
+| Suppliers (R6) | Register with SUP codes, contact, materials supplied; inactive materials cannot be added (may stay on a supplier that had them) | Purchase history (needs purchase orders), rate history (needs the rate log) |
+| Equipment (R8) | Register with EQ codes, owned / rented (daily rent required), Available / In use / Under repair / Retired; breakdown and repair notes in history; bookings list | — |
+| Task equipment (FR-10) | PM allocates a machine to a task for a date range from Task Details → Team; no overlaps; nothing under repair or retired; release keeps history | Gantt drag (FR-11) postponed |
+| Breakdown ↔ site issue | Supervisor / worker picks an allocated machine in an Equipment breakdown issue → machine under repair + history; officer breakdown raises an issue on every booked task of an active / on-hold project; readiness shows the site issue warning; Mark Repaired says how many issues are still open | — |
+
+Migrations (in order): `20270101090000_add_materials`, `20270101091000_add_suppliers`, `20270101092000_add_equipment`,
+`20270101093000_add_equipment_allocations`, `20270101094000_link_equipment_site_issues`.
+
+New permissions: `MATERIAL_MANAGE`, `SUPPLIER_MANAGE`, `EQUIPMENT_MANAGE` (Procurement Officer) and
+`EQUIPMENT_ALLOCATE` (Project Manager). Viewing uses the existing `PROCUREMENT_VIEW`.
+
+### Automated checks (this branch)
+
+| Check | Result |
+|---|---|
+| `npm test` | 111 tests pass |
+| `npm run test:integration` (PostgreSQL `*_test` database) | 51 scenarios pass (39 earlier + 12 master data and equipment) |
+| `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
+
+Manual browser tests TC-144 to TC-158 are listed in `docs/manual-testing-checklist.md` Part M and are **pending**.

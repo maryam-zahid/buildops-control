@@ -12,6 +12,7 @@ import { siteActivityError } from "@/lib/project-status-rules";
 import { Permission } from "@/constants/permissions";
 
 import { createAuditLog } from "@/services/audit.service";
+import { breakdownFromSiteIssue, nextSiteIssueCode } from "@/services/equipment-breakdown.service";
 
 import {
   reportSiteIssueSchema,
@@ -184,8 +185,25 @@ export async function reportSiteIssue(input: unknown) {
         throw new DomainError(statusError, "taskId");
       }
 
-      const count = await tx.siteIssue.count({ where: { projectId: task.projectId } });
-      const code = `ISS-${String(count + 1).padStart(4, "0")}`;
+      // A register machine must be booked on this task (open allocation).
+      const booking =
+        data.type === "EQUIPMENT_BREAKDOWN" && data.equipmentId
+          ? await tx.equipmentAllocation.findFirst({
+              where: { equipmentId: data.equipmentId, taskId: task.id, releasedAt: null },
+              select: { equipment: { select: { id: true, code: true, name: true, status: true } } },
+            })
+          : null;
+
+      if (data.type === "EQUIPMENT_BREAKDOWN" && data.equipmentId && !booking) {
+        throw new DomainError("Choose equipment that is allocated to this task.", "equipmentId");
+      }
+
+      const code = await nextSiteIssueCode(tx, task.projectId);
+      const equipmentName = booking
+        ? `${booking.equipment.code} ${booking.equipment.name}`
+        : data.type === "EQUIPMENT_BREAKDOWN"
+          ? data.equipmentName
+          : null;
 
       const issue = await tx.siteIssue.create({
         data: {
@@ -194,7 +212,8 @@ export async function reportSiteIssue(input: unknown) {
           taskId: task.id,
           type: data.type,
           description: data.description,
-          equipmentName: data.type === "EQUIPMENT_BREAKDOWN" ? data.equipmentName : null,
+          equipmentName,
+          equipmentId: booking?.equipment.id ?? null,
           estimatedDelayDays: data.estimatedDelayDays,
           reportedById: user.id,
         },
@@ -213,12 +232,23 @@ export async function reportSiteIssue(input: unknown) {
             taskId: task.id,
             type: data.type,
             estimatedDelayDays: data.estimatedDelayDays,
+            equipmentId: booking?.equipment.id ?? null,
           },
         },
         tx
       );
 
-      return issue;
+      const equipmentUnderRepair = booking
+        ? await breakdownFromSiteIssue(tx, {
+            equipment: booking.equipment,
+            issue,
+            taskName: task.name,
+            description: data.description,
+            userId: user.id,
+          })
+        : false;
+
+      return { ...issue, equipmentName, equipmentUnderRepair };
     },
     { isolationLevel: "Serializable" }
   );
