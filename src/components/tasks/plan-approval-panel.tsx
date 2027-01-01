@@ -41,7 +41,7 @@ export default function PlanApprovalPanel({
 
   const description = hasBaseline
     ? `Baseline v${summary.baselineVersion} is the approved plan. The S-curve planned line and the baseline bars in the chart come from it; later changes move the current plan only.`
-    : "The plan is not approved yet. Approving copies today's CPM dates into the baseline and makes the project active, so workers can start reporting progress.";
+    : "The plan is not approved yet. Approving copies today's CPM dates into the schedule baseline. The project becomes active (workers can report progress) when this plan is approved and the Client has approved and locked the BOQ.";
 
   return (
     <section className="app-card space-y-4" aria-labelledby="plan-approval-title">

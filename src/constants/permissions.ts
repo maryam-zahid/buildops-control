@@ -78,6 +78,21 @@ export const Permission = {
   // Module 9: confirm / remove cause links, decide and resolve delays
   DELAY_MANAGE: "DELAY_MANAGE",
 
+  // Module 4 (live): material rate log
+  RATE_MANAGE: "RATE_MANAGE",
+
+  // Module 5 (live): Project Manager prepares the BOQ draft
+  BOQ_MANAGE: "BOQ_MANAGE",
+
+  // Module 5 (live): Client approves and locks the BOQ (cost baseline)
+  BOQ_APPROVE: "BOQ_APPROVE",
+
+  // Module 5 (live): raise a budget change request after the BOQ is locked
+  BUDGET_CHANGE_REQUEST: "BUDGET_CHANGE_REQUEST",
+
+  // Module 5 (live): Project Manager approves or rejects budget change requests
+  BUDGET_CHANGE_DECIDE: "BUDGET_CHANGE_DECIDE",
+
   // Project Manager approvals inbox (frontend on demo data)
   APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
@@ -121,6 +136,9 @@ export const rolePermissions: Readonly<
     Permission.DELAY_MANAGE,
     Permission.EQUIPMENT_ALLOCATE,
     Permission.APPROVAL_VIEW,
+    Permission.BOQ_MANAGE,
+    Permission.BUDGET_CHANGE_REQUEST,
+    Permission.BUDGET_CHANGE_DECIDE,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -140,6 +158,7 @@ export const rolePermissions: Readonly<
     Permission.QUALITY_VIEW,
     Permission.READINESS_VIEW,
     Permission.DELAY_VIEW,
+    Permission.BUDGET_CHANGE_REQUEST,
   ],
 
   [Role.WORKER]: [
@@ -159,6 +178,7 @@ export const rolePermissions: Readonly<
     Permission.MATERIAL_MANAGE,
     Permission.SUPPLIER_MANAGE,
     Permission.EQUIPMENT_MANAGE,
+    Permission.RATE_MANAGE,
   ],
 
   [Role.ARCHITECT]: [
@@ -175,6 +195,7 @@ export const rolePermissions: Readonly<
     Permission.PROGRESS_VIEW,
     Permission.NOTIFICATION_VIEW,
     Permission.DRAWING_VIEW,
+    Permission.BOQ_APPROVE,
   ],
 };
 

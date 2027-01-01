@@ -92,3 +92,19 @@ export type TaskEquipmentPanel = {
   defaultFrom: string | null;
   defaultTo: string | null;
 };
+
+export type MaterialRateEntry = {
+  id: string;
+  materialId: string;
+  rate: number;
+  effectiveDate: string;
+  supplierName: string | null;
+  note: string | null;
+  recordedBy: string;
+  changePercent: number | null;
+};
+
+export type MaterialLatestRate = MaterialOption & {
+  latestRate: number | null;
+  rateDate: string | null;
+};

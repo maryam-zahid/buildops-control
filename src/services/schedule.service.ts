@@ -270,8 +270,14 @@ export async function approvePlan(projectId: string, input: unknown) {
       }
 
       const version = project.baselineVersion + 1;
+      // A project becomes active only when the Client has also approved and
+      // locked the BOQ (cost baseline). Projects already active keep their status.
+      const costBaseline = await tx.boqVersion.findFirst({
+        where: { projectId, status: { in: ["LOCKED", "ARCHIVED"] } },
+        select: { id: true },
+      });
       const newStatus =
-        project.status === ProjectStatus.PLANNING
+        project.status === ProjectStatus.PLANNING && costBaseline
           ? ProjectStatus.ACTIVE
           : project.status;
 
@@ -292,7 +298,9 @@ export async function approvePlan(projectId: string, input: unknown) {
           entityId: projectId,
           description: isRebaseline
             ? `Set schedule baseline v${version} for ${project.name}.`
-            : `Approved the plan for ${project.name}; baseline v1 set and project is now active.`,
+            : newStatus === ProjectStatus.ACTIVE
+              ? `Approved the plan for ${project.name}; baseline v1 set and project is now active.`
+              : `Approved the plan for ${project.name}; baseline v1 set. The project stays in planning until the Client locks the BOQ.`,
           metadata: {
             baselineVersion: version,
             taskCount: tasks.length,

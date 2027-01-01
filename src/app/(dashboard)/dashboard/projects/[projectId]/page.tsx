@@ -7,6 +7,7 @@ import { Permission } from "@/constants/permissions";
 import { getProjectById } from "@/services/projects.service";
 import { getProjectProgress } from "@/services/progress.service";
 import { getProjectReadiness } from "@/services/readiness.service";
+import { getBaselineStatus } from "@/services/boq.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
@@ -39,10 +40,11 @@ async function ProjectContent({ params }: ProjectPageProps) {
 
   const can = (permission: Permission) => permissions.includes(permission);
 
-  const [project, progress, readiness] = await Promise.all([
+  const [project, progress, readiness, baselines] = await Promise.all([
     getProjectById(projectId),
     can(Permission.PROGRESS_VIEW) ? getProjectProgress(projectId) : null,
     can(Permission.READINESS_VIEW) ? getProjectReadiness(projectId) : null,
+    getBaselineStatus(projectId),
   ]);
 
   if (!project) {
@@ -117,6 +119,23 @@ async function ProjectContent({ params }: ProjectPageProps) {
         />
       )}
 
+      {baselines.legacyWithoutCostBaseline && (
+        <div role="alert" className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm">
+          <p className="font-semibold">Cost baseline not approved</p>
+          <p>This project is running without a Client-approved BOQ. The Project Manager prepares the BOQ and the Client approves and locks it. Existing work and data are not affected.</p>
+        </div>
+      )}
+
+      {project.status === "PLANNING" && (!baselines.scheduleApproved || !baselines.costLocked) && (
+        <div role="status" className="rounded-lg border border-info/30 bg-info/10 p-4 text-sm">
+          <p className="font-semibold">Becomes active when both baselines are approved</p>
+          <p>
+            Schedule baseline (plan approval): {baselines.scheduleApproved ? "approved" : "not yet"} · Cost baseline (Client locks the BOQ):{" "}
+            {baselines.costLocked ? "approved" : baselines.boqStatus === "SUBMITTED" ? "waiting for the Client" : "not yet"}
+          </p>
+        </div>
+      )}
+
       <Card>
         <CardHeader
           title="Project Specification"
@@ -169,10 +188,10 @@ async function ProjectContent({ params }: ProjectPageProps) {
             />
           )}
 
-          {can(Permission.COST_VIEW) && (
+          {(can(Permission.COST_VIEW) || can(Permission.BOQ_APPROVE)) && (
             <DashboardFeatureCard
               title="BOQ and Estimated Cost"
-              description="Bill of quantities with rate analysis, estimated cost, versions and budget changes. Demo data until CostTrace is built."
+              description={user.role === Role.CLIENT ? "Review and approve the BOQ (cost baseline) and see approved budget changes." : "Bill of quantities with rate analysis, estimated cost, versions and budget changes."}
               href={`${base}/boq`}
               actionLabel="Open BOQ"
             />

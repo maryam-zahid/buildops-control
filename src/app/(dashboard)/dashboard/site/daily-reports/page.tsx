@@ -34,7 +34,7 @@ async function DailyReportsContent() {
       ) : projects.length === 0 ? (
         <EmptyState
           title="No active projects"
-          description="Daily reports are saved for active projects you belong to. A project becomes active when the Project Manager approves its plan."
+          description="Daily reports are saved for active projects you belong to. A project becomes active when its plan is approved and the Client has locked the BOQ."
         />
       ) : (
         <>

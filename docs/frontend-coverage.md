@@ -65,7 +65,7 @@ Routes are relative to `/dashboard`.
 | R5 | M4 | Goods Receipts | Procurement | `/procurement/goods-receipts`, `/new` | Demo | Accepted + rejected ≤ outstanding; rejection reason; updates PO and stock |
 | R0 | M4 | Materials | Procurement manages; PM views | `/procurement/materials` | **Live** | Company-wide catalogue (MAT codes), add / edit / deactivate, filters |
 | R6 | M4 | Suppliers | Procurement manages; PM views | `/procurement/suppliers`, `/[supplierId]` | **Live** | Company-wide register (SUP codes), materials supplied, add / edit / deactivate; purchase and rate history say "not live yet" |
-| R7 | M4 | Rate Log | Procurement; PM views | `/procurement/rates` | Demo | Material selector, trend chart, add rate, > 10% warning with note |
+| R7 | M4 | Rate Log | Procurement; PM views | `/procurement/rates` | **Live** | Latest rate per material, add rate (optional supplier), change %, > 10% needs a note |
 | R8 | M4 | Equipment Register | Procurement manages; PM views | `/procurement/equipment`, `/[equipmentId]` | **Live** | Company-wide (EQ codes), owned / rented with daily rent, breakdown and repair with history, task bookings (other projects show dates only), retire |
 | AR1 | M7 | Architect Dashboard | Architect | `/` | Demo | Changes requested, versions under review (whose approval), assigned RFIs with age |
 | AR2 | M7 | Requirements (view) | Architect | `/projects/[id]/requirements` | Live | Read-only presentation, dashboard link, Open Drawings |
@@ -81,8 +81,8 @@ Routes are relative to `/dashboard`.
 | E1 | M8 | Readiness Board | PM, Supervisor, Admin | `/projects/[id]/readiness` | **Live (hybrid)** + demo section | Live board: counts (blocked, at risk, live checks passed, fully ready, unevaluated checks), 14-day look-ahead, status filter, six checks with evidence links; materials, blocking RFI and referenced drawings "Not evaluated", no predecessors / no drawing reference "Not applicable"; READY with unevaluated checks shown as "Live checks passed · N not evaluated"; the earlier demo board stays in a collapsible DEMO section |
 | E2 | M9 | Delay Reports | PM, Supervisor, Admin | `/projects/[id]/delays` | **Live** | Register with review counts and confirmed / suggested cause counts |
 | E3 | M9 | Delay Chain | PM (review); Supervisor, Admin (read) | `/projects/[id]/delays/[delayId]` | **Live** | Confirm / remove links (note), add project records, evidence changes, confirm / dismiss, corrective action, resolve, schedule impact and affected successors, legal note |
-| K1 | M5 | BOQ & Baseline | PM; others view | `/projects/[id]/boq` | Demo | (earlier group) |
-| K2 | M5 | Budget Change Request | Supervisor, PM | `/projects/[id]/budget-changes` | Demo | (earlier group); also decided from P9 |
+| K1 | M5 | BOQ & Baseline | PM prepares; Client approves; others view | `/projects/[id]/boq` (+ `/summary`, `/versions`) | **Live** | Rate analysis, task link, submit, Client Approve & Lock / Request changes, versions, estimated cost |
+| K2 | M5 | Budget Change Request | Supervisor, PM raise; PM decides; Client above the limit | `/projects/[id]/budget-changes` | **Live** | New locked version on approval, Budget Change Summary for the Client; the P9 Approvals tab is still demo |
 | K3 | M5 | Supplier Invoices & Three-Way Match | Procurement; PM approves in P9 | `/finance/supplier-invoices`, `/new`, `/[invoiceId]` | Demo | Match badge, record form with live match, per-line match view, void with reason |
 | K4 | M5 | Payments | Procurement | `/finance/payments` | Demo | Approved-for-payment list, record payment (method, reference, date), "record only, no bank transfer" note, history |
 | K5 | M5 | Labour and Other Costs | PM | `/projects/[id]/costs` | Demo | Entry form vs item budget, list; marked "awaiting team approval" (D5) |
@@ -277,3 +277,33 @@ New permissions: `MATERIAL_MANAGE`, `SUPPLIER_MANAGE`, `EQUIPMENT_MANAGE` (Procu
 | `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
 
 Manual browser tests TC-144 to TC-158 are listed in `docs/manual-testing-checklist.md` Part M and are **pending**.
+
+## Stage 2: BOQ, cost baseline and budget changes (feature/boq-cost-baseline)
+
+Base: Stage 1 (`feature/masters-equipment`, tree `bc52e18`).
+
+| Area | Live now | Still demo |
+|---|---|---|
+| Rate Log (R7) | Rates by date and supplier, latest rate, change %, > 10% needs a note | Rate alerts on the Procurement dashboard |
+| BOQ drafting (K1) | PM adds items by phase: quantity, material lines (consumption, wastage, rate from the Rate Log), labour and other rates, or lump sum; optional task link; costs from `lib/boq.ts` | — |
+| Approve & Lock | PM submits; the project's Client approves and locks (v1 = cost baseline) or requests changes with a note | — |
+| Activation | PLANNING → ACTIVE only when the plan is approved **and** the BOQ is locked; already-active projects keep their status and show "Cost baseline not approved" | — |
+| Budget changes (K2) | Supervisor / PM raise, PM approves or rejects; above the limit (default 10% over v1) the Client decides; approval creates a new locked version, old one archived | P9 Approvals budget-change tab |
+| Budget Change Summary | Approved v1, each approved change with reason and approver, current total, difference, limit; rejected requests hidden from the Client | — |
+| Estimated Cost (B1), Versions (B2) | From the live BOQ | Cost reports, cost entries and client billing stay demo |
+
+Migrations (in order): `20270102090000_add_material_rates`, `20270102091000_add_boq`, `20270102092000_add_budget_changes`.
+
+New permissions: `RATE_MANAGE` (Procurement Officer), `BOQ_MANAGE` (PM), `BOQ_APPROVE` (Client),
+`BUDGET_CHANGE_REQUEST` (PM, Site Supervisor), `BUDGET_CHANGE_DECIDE` (PM).
+
+### Automated checks (this branch)
+
+| Check | Result |
+|---|---|
+| `npm test` | 117 tests pass |
+| `npm run test:integration` (PostgreSQL `*_test` database) | 61 scenarios pass (51 earlier + 10 BOQ and budget) |
+| `npx tsc --noEmit`, `npx eslint .`, `npx prisma validate`, `npm run build` | No errors |
+
+Manual browser tests TC-159 to TC-172 are listed in `docs/manual-testing-checklist.md` Part N and are **pending**.
+
