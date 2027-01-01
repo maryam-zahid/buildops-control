@@ -117,6 +117,8 @@ const permissionLabels: Record<
   RATE_MANAGE: "Record Material Rates",
   BOQ_MANAGE: "Prepare the BOQ",
   BOQ_APPROVE: "Approve and Lock the BOQ",
+  BUDGET_CHANGE_REQUEST: "Raise Budget Change Requests",
+  BUDGET_CHANGE_DECIDE: "Decide Budget Change Requests",
   APPROVAL_VIEW: "View Approvals Inbox",
 };
 

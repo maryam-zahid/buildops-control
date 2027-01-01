@@ -87,6 +87,12 @@ export const Permission = {
   // Module 5 (live): Client approves and locks the BOQ (cost baseline)
   BOQ_APPROVE: "BOQ_APPROVE",
 
+  // Module 5 (live): raise a budget change request after the BOQ is locked
+  BUDGET_CHANGE_REQUEST: "BUDGET_CHANGE_REQUEST",
+
+  // Module 5 (live): Project Manager approves or rejects budget change requests
+  BUDGET_CHANGE_DECIDE: "BUDGET_CHANGE_DECIDE",
+
   // Project Manager approvals inbox (frontend on demo data)
   APPROVAL_VIEW: "APPROVAL_VIEW",
 } as const;
@@ -131,6 +137,8 @@ export const rolePermissions: Readonly<
     Permission.EQUIPMENT_ALLOCATE,
     Permission.APPROVAL_VIEW,
     Permission.BOQ_MANAGE,
+    Permission.BUDGET_CHANGE_REQUEST,
+    Permission.BUDGET_CHANGE_DECIDE,
   ],
 
   [Role.SITE_SUPERVISOR]: [
@@ -150,6 +158,7 @@ export const rolePermissions: Readonly<
     Permission.QUALITY_VIEW,
     Permission.READINESS_VIEW,
     Permission.DELAY_VIEW,
+    Permission.BUDGET_CHANGE_REQUEST,
   ],
 
   [Role.WORKER]: [

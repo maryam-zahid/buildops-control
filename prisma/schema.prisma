@@ -75,6 +75,9 @@ model User {
   createdBoqVersions   BoqVersion[]        @relation("BoqVersionCreatedBy")
   submittedBoqVersions BoqVersion[]        @relation("BoqVersionSubmittedBy")
   decidedBoqVersions   BoqVersion[]        @relation("BoqVersionDecidedBy")
+  requestedBudgetChanges BudgetChangeRequest[] @relation("BudgetChangeRequestedBy")
+  pmBudgetDecisions      BudgetChangeRequest[] @relation("BudgetChangePmDecidedBy")
+  clientBudgetDecisions  BudgetChangeRequest[] @relation("BudgetChangeClientDecidedBy")
 
   // Indexes
   @@index([role])
@@ -159,6 +162,10 @@ model Project {
   baselineVersion Int       @default(0)
   baselineSetAt   DateTime?
 
+  // Budget changes that take the total above the Client-approved BOQ by
+  // more than this percentage also need the Client's approval.
+  budgetChangeLimitPercent Int @default(10)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -174,6 +181,7 @@ model Project {
   inspections  Inspection[]
   delays       DelayReport[]
   boqVersions  BoqVersion[]
+  budgetChanges BudgetChangeRequest[]
 
   @@index([status])
   @@index([clientId])
@@ -879,6 +887,7 @@ model BoqVersion {
   submittedBy User?     @relation("BoqVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
   decidedBy   User?     @relation("BoqVersionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
   items       BoqItem[]
+  fromChange  BudgetChangeRequest?
 
   @@unique([projectId, versionNumber])
   @@index([projectId, status])
@@ -932,4 +941,47 @@ model BoqRateLine {
 
   @@index([itemId])
   @@map("boq_rate_lines")
+}
+
+enum BudgetChangeStatus {
+  PENDING_PM
+  PENDING_CLIENT
+  APPROVED
+  REJECTED
+}
+
+// Change to a locked BOQ item. Approval creates a new locked BOQ version.
+model BudgetChangeRequest {
+  id                 String             @id @default(cuid())
+  projectId          String
+  code               String
+  // Item in the locked BOQ (codes stay the same across versions).
+  itemCode           String
+  itemDescription    String
+  amount             Int
+  reason             String
+  status             BudgetChangeStatus @default(PENDING_PM)
+  requestedById      String
+  pmDecidedById      String?
+  pmDecidedAt        DateTime?
+  pmNote             String?
+  clientDecidedById  String?
+  clientDecidedAt    DateTime?
+  clientNote         String?
+  totalBefore        Int?
+  totalAfter         Int?
+  resultVersionId    String?            @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project         Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  requestedBy     User        @relation("BudgetChangeRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  pmDecidedBy     User?       @relation("BudgetChangePmDecidedBy", fields: [pmDecidedById], references: [id], onDelete: Restrict)
+  clientDecidedBy User?       @relation("BudgetChangeClientDecidedBy", fields: [clientDecidedById], references: [id], onDelete: Restrict)
+  resultVersion   BoqVersion? @relation(fields: [resultVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, code])
+  @@index([projectId, status])
+  @@map("budget_change_requests")
 }

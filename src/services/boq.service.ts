@@ -235,10 +235,14 @@ export async function getProjectBoq(projectId: string, versionNumber?: number): 
   };
 }
 
-/* Filled in by budget change requests (later commit); none yet. */
+/* Versions created by approved budget change requests. */
 async function changeCodesByVersion(projectId: string): Promise<Map<string, string>> {
-  void projectId;
-  return new Map();
+  const rows = await prisma.budgetChangeRequest.findMany({
+    where: { projectId, resultVersionId: { not: null } },
+    select: { code: true, resultVersionId: true },
+  });
+
+  return new Map(rows.map((row) => [row.resultVersionId as string, row.code]));
 }
 
 export async function getBoqFormOptions(projectId: string) {

@@ -1,37 +1,27 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
-import { Role } from "@/generated/prisma/enums";
-
-import { requirePageProjectAccess } from "@/lib/project-access";
-import { Permission } from "@/constants/permissions";
-import { roleLabels } from "@/constants/roles";
-import { getProjectById } from "@/services/projects.service";
+import { requireBoqPage } from "@/lib/boq-page-access";
+import { getProjectBudgetChanges } from "@/services/budget-changes.service";
 
 import PageContainer from "@/components/layout/page-container";
 import PageHeader from "@/components/layout/page-header";
 import LoadingCard from "@/components/ui/loading-card";
-import DemoDataNotice from "@/components/demo/demo-data-notice";
-import BudgetChanges from "@/components/cost/budget-changes";
 import CostPageLinks from "@/components/cost/cost-page-links";
+import BudgetChangesLive from "@/components/boq/budget-changes-live";
 
 type BudgetChangesPageProps = {
   params: Promise<{ projectId: string }>;
 };
 
-/* K2 Budget Change Request and B7 PM decision (demo data). */
+/* K2 Budget Change Requests, PM / Client decisions and the Budget Change Summary (LIVE). */
 
 async function BudgetChangesContent({ params }: BudgetChangesPageProps) {
   const { projectId } = await params;
+  await requireBoqPage(projectId);
+  const data = await getProjectBudgetChanges(projectId);
 
-  const user = await requirePageProjectAccess(projectId, [
-    Permission.PROJECT_VIEW,
-    Permission.COST_VIEW,
-  ]);
-
-  const project = await getProjectById(projectId);
-
-  if (!project) {
+  if (!data) {
     notFound();
   }
 
@@ -39,22 +29,12 @@ async function BudgetChangesContent({ params }: BudgetChangesPageProps) {
     <div className="space-y-6 desktop:space-y-8">
       <PageHeader
         title="Budget Changes"
-        description={`${project.name} · changes to the locked BOQ. Each approved change creates a new version.`}
+        description={`${data.projectName} · changes after the Client locked the BOQ`}
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="Back to Project"
       />
-
       <CostPageLinks projectId={projectId} current="budget-changes" />
-
-      <DemoDataNotice message="Demo budget changes, shared with the BOQ, Estimated Cost and Versions screens until you reload. Nothing is saved." />
-
-      <BudgetChanges
-        projectId={projectId}
-        coveredArea={project.coveredArea}
-        canRequest={user.role === Role.SITE_SUPERVISOR || user.role === Role.PROJECT_MANAGER}
-        canDecide={user.role === Role.PROJECT_MANAGER}
-        requester={{ name: `${user.firstName} ${user.lastName}`, role: roleLabels[user.role] }}
-      />
+      <BudgetChangesLive data={data} projectId={projectId} />
     </div>
   );
 }

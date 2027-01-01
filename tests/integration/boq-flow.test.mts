@@ -12,6 +12,7 @@ const svc = {
   ...(await import("@/services/boq.service")),
   ...(await import("@/services/tasks.service")),
   ...(await import("@/services/schedule.service")),
+  ...(await import("@/services/budget-changes.service")),
 };
 type TestUser = { id: string; role: string };
 const as = (user: TestUser) => {
@@ -174,4 +175,77 @@ test("TC-164 active project without a cost baseline shows the legacy banner", as
   await svc.saveBoqItem(legacy, null, item());
   await assert.rejects(svc.submitBoq(legacy), /no client yet/);
   assert.equal((await prisma.project.findUnique({ where: { id: legacy } }))?.status, "ACTIVE");
+});
+
+const reqId = async (code: string) => (await prisma.budgetChangeRequest.findFirstOrThrow({ where: { projectId: pid, code } })).id;
+
+test("TC-165 supervisor raises a change; PM approves within the limit: new locked version", async () => {
+  as(sup);
+  await assert.rejects(svc.requestBudgetChange(pid, { itemCode: "EX-01", amount: "-60000", reason: "Reduce excavation scope" }), /below zero/);
+  await assert.rejects(svc.requestBudgetChange(pid, { itemCode: "EX-01", amount: "0", reason: "Reduce excavation scope" }), /whole rupees/);
+  const request = await svc.requestBudgetChange(pid, { itemCode: "EX-01", amount: "12000", reason: "Rock at 6 ft needs a breaker" });
+  assert.equal(request.code, "BCR-0001");
+  await assert.rejects(svc.decideBudgetChangeAsPm(pid, request.id, { decision: "APPROVE", note: "" }), /Forbidden/);
+
+  as(client);
+  assert.equal((await svc.getProjectBudgetChanges(pid))?.requests.length, 0);
+
+  as(pm);
+  const result = await svc.decideBudgetChangeAsPm(pid, request.id, { decision: "APPROVE", note: "" });
+  assert.equal(result.outcome, "APPROVED");
+  const boq = await svc.getProjectBoq(pid);
+  assert.deepEqual(boq?.versions.map((v) => [v.versionNumber, v.status, v.changeCode]), [[2, "LOCKED", "BCR-0001"], [1, "ARCHIVED", null]]);
+  assert.equal(boq?.current?.total, 152325 + 12000);
+  assert.equal(boq?.current?.items.find((i) => i.code === "EX-01")?.adjustment, 12000);
+  assert.equal(boq?.baselineTotal, 152325);
+});
+
+test("TC-166 PM rejects with a reason; the client never sees rejected requests", async () => {
+  as(pm);
+  const request = await svc.requestBudgetChange(pid, { itemCode: "EW-01", amount: "8000", reason: "Gate design upgrade by PM" });
+  await assert.rejects(svc.decideBudgetChangeAsPm(pid, request.id, { decision: "REJECT", note: "" }), /reason for rejecting/);
+  await svc.decideBudgetChangeAsPm(pid, request.id, { decision: "REJECT", note: "Not in scope" });
+  await assert.rejects(svc.decideBudgetChangeAsPm(pid, request.id, { decision: "APPROVE", note: "" }), /not waiting for the Project Manager/);
+  as(client);
+  assert.equal((await svc.getProjectBudgetChanges(pid))?.requests.some((r) => r.code === "BCR-0002"), false);
+});
+
+test("TC-167 above the 10% limit the Client must approve", async () => {
+  as(sup);
+  const request = await svc.requestBudgetChange(pid, { itemCode: "FD-01", amount: "5000", reason: "Extra PCC under the lift pit" });
+  as(pm);
+  const pmResult = await svc.decideBudgetChangeAsPm(pid, request.id, { decision: "APPROVE", note: "Needed for the lift" });
+  // 164,325 + 5,000 = 169,325 > 152,325 × 1.10 = 167,558
+  assert.equal(pmResult.outcome, "PENDING_CLIENT");
+  assert.equal((await svc.getProjectBoq(pid))?.current?.versionNumber, 2);
+
+  as(client2);
+  await assert.rejects(svc.decideBudgetChangeAsClient(pid, request.id, { decision: "APPROVE", note: "" }), /do not have access/);
+  as(client);
+  const view = await svc.getProjectBudgetChanges(pid);
+  assert.equal(view?.requests.find((r) => r.code === "BCR-0003")?.status, "PENDING_CLIENT");
+  assert.equal(view?.canDecideClient, true);
+  const result = await svc.decideBudgetChangeAsClient(pid, request.id, { decision: "APPROVE", note: "" });
+  assert.equal(result.outcome, "APPROVED");
+  assert.equal((await svc.getProjectBoq(pid))?.current?.total, 169325);
+});
+
+test("TC-168 Budget Change Summary for the Client", async () => {
+  as(sup);
+  const request = await svc.requestBudgetChange(pid, { itemCode: "EW-01", amount: "30000", reason: "Imported gate hardware" });
+  as(pm);
+  await svc.decideBudgetChangeAsPm(pid, request.id, { decision: "APPROVE", note: "" });
+  as(client);
+  await svc.decideBudgetChangeAsClient(pid, await reqId("BCR-0004"), { decision: "REJECT", note: "Use local hardware" });
+
+  const view = await svc.getProjectBudgetChanges(pid);
+  assert.deepEqual(
+    [view?.summary?.baselineTotal, view?.summary?.currentTotal, view?.summary?.difference, view?.summary?.percentOver, view?.summary?.limitAmount],
+    [152325, 169325, 17000, 11.2, 167558]
+  );
+  assert.deepEqual(view?.summary?.approved.map((r) => [r.code, r.clientDecidedBy ?? r.pmDecidedBy]), [["BCR-0001", "pm T"], ["BCR-0003", "client T"]]);
+  assert.deepEqual(view?.requests.map((r) => r.code).sort(), ["BCR-0001", "BCR-0003"]);
+
+  as(pm);
+  assert.equal((await svc.getProjectBudgetChanges(pid))?.requests.length, 4);
 });
